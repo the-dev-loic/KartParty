@@ -26,8 +26,8 @@ export async function fetchArea(bbox, query) {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), CONFIG.osm.timeoutMs);
       const res = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
       clearTimeout(t);
-      if (res.status === 429 || res.status === 504) { lastErr = new Error('Serveur OpenStreetMap saturé, réessaie dans un instant.'); continue; }
-      if (!res.ok) { lastErr = new Error('Erreur ' + res.status); continue; }
+      if (res.status === 429 || res.status === 504) { console.warn('[overpass]', url, res.status); lastErr = new Error('Serveur OpenStreetMap saturé, réessaie dans un instant.'); continue; }
+      if (!res.ok) { console.warn('[overpass]', url, res.status, (await res.text()).slice(0, 200)); lastErr = new Error('Erreur ' + res.status); continue; }
       const text = await res.text();
       let json;
       try { json = JSON.parse(text); }
@@ -38,7 +38,7 @@ export async function fetchArea(bbox, query) {
       if (json.remark && !json.elements?.length) { lastErr = new Error('OpenStreetMap : ' + json.remark); continue; }
       cache.set(key, json);
       return json;
-    } catch (e) { lastErr = e.name === 'AbortError' ? new Error('OpenStreetMap ne répond pas (délai dépassé).') : e; }
+    } catch (e) { console.warn('[overpass]', url, e.name, e.message); lastErr = e.name === 'AbortError' ? new Error('OpenStreetMap ne répond pas (délai dépassé).') : e; }
   }
   throw lastErr || new Error('OpenStreetMap injoignable');
 }
