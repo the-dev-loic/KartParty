@@ -65,6 +65,10 @@
 - **Chaque circuit est vérifié** avant d'être proposé : jamais d'aller-retour ni de portion qui repasse trop près (cause des bugs : murs bizarres, karts renvoyés, tours mal comptés)
 - Départ placé sur une ligne droite ; rues chargées une fois, bâtiments seulement à la création (plus rapide, moins de pannes)
 
+### v0.8.2
+- ✏️ Dessiner marche au doigt (couche de dessin au-dessus de la carte)
+- Panneau « Ma ville » compact (sous la carte en portrait) ; textes inutiles retirés de l'écran
+
 ## À faire
 1. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
 2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels et dénivelé dans « Ma ville », variante Google 3D Tiles

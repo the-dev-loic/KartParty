@@ -183,3 +183,24 @@ body:not(.lobby) #setup { display: none; }
 #citySizes { justify-content: center; }
 .cityPanel > * { flex: none; }
 .cityPanel .mini.wide { height: 36px; }
+
+/* v0.8.2 : Ma ville compact + couche de dessin */
+.mapWrap { position: relative; flex: 1; height: 100%; }
+.mapWrap #cityMap { position: absolute; inset: 0; }
+#drawLayer { position: absolute; inset: 0; z-index: 1000; touch-action: none; cursor: crosshair; background: rgba(106,76,147,.06); }
+.cityPanel { width: min(300px, 38vw); padding: 10px; gap: 6px; }
+.cityPanel h2 { font-size: 20px; flex: 1; }
+.cityPanel .head { align-items: center; }
+.cityPanel .x { border: 0; background: #ffe8ee; border-radius: 10px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+.cityPanel .mini { height: 36px; min-width: 36px; }
+.cityPanel .status { font-size: 13px; margin: 0; padding: 5px 8px; }
+.props button { padding: 6px 8px; font-size: 14px; }
+.gum.small { font-size: 15px; padding: 8px 12px; margin: 0; }
+#cityResults:empty { display: none; }
+.hint { font-size: 11px; color: #888; margin: 4px 0; }
+/* téléphone / tablette en portrait : le panneau passe en bas */
+@media (max-width: 760px), (orientation: portrait) {
+  .city { flex-direction: column; }
+  .cityPanel { width: auto; max-height: 46%; box-shadow: 0 -4px 14px rgba(0,0,0,.1); }
+}
+.props { flex-direction: row; flex-wrap: wrap; } .props button { flex: 1; text-align: center; }

@@ -73,16 +73,19 @@ const bad = await host.evaluate(async () => {
   return checkLoop([a, b, c, b, a]).reason;
 });
 console.log('aller-retour :', bad); assert(/même rue/.test(bad), 'aller-retour refusé');
-// Dessin au doigt : un carré à peu près le long des rues
-const drawn = await host.evaluate(async () => {
-  const d = 0.0015, la = 46.52, lo = 6.63, pts = [];
-  const corners = [[la + d, lo - d * 1.45], [la + d, lo + d * 1.45], [la - d, lo + d * 1.45], [la - d, lo - d * 1.45], [la + d, lo - d * 1.45]];
-  for (let i = 0; i < 4; i++) for (let t = 0; t < 1; t += 0.05) pts.push([corners[i][0] + (corners[i + 1][0] - corners[i][0]) * t, corners[i][1] + (corners[i + 1][1] - corners[i][1]) * t]);
-  await window.__kp.city.finishDrawing(pts);
-  const p = window.__kp.city.proposals[0];
-  return { km: p.length / 1000, ok: !p.check || p.check.ok, status: document.getElementById('cityStatus').textContent };
+// Dessin : vrai geste (souris = pointeur) sur la carte, en carré le long des rues
+await host.evaluate(() => document.getElementById('cityDraw').click());
+const corners = await host.evaluate(() => {
+  const m = document.querySelector('#cityMap'), r = m.getBoundingClientRect(), d = 0.0015, la = 46.52, lo = 6.63;
+  const map = window.__kp.city._map;
+  return [[la + d, lo - d * 1.45], [la + d, lo + d * 1.45], [la - d, lo + d * 1.45], [la - d, lo - d * 1.45], [la + d, lo - d * 1.45]].map(([a, b]) => { const p = map.latLngToContainerPoint([a, b]); return [r.left + p.x, r.top + p.y]; });
 });
-console.log('dessin', drawn); assert(drawn.ok && /OK/.test(drawn.status), 'dessin aimanté aux rues');
+await host.mouse.move(corners[0][0], corners[0][1]); await host.mouse.down();
+for (let i = 0; i < 4; i++) for (let t = 0; t <= 1; t += 0.05) await host.mouse.move(corners[i][0] + (corners[i + 1][0] - corners[i][0]) * t, corners[i][1] + (corners[i + 1][1] - corners[i][1]) * t);
+await host.mouse.up();
+await host.waitForFunction(() => /Tracé|Pas jouable|court|suivre/.test(document.getElementById('cityStatus').textContent), { timeout: 15000 });
+const drawn = await host.evaluate(() => { const p = window.__kp.city.proposals[0]; return { km: p ? p.length / 1000 : 0, ok: !!p && (!p.check || p.check.ok), status: document.getElementById('cityStatus').textContent, layerHidden: document.getElementById('drawLayer').classList.contains('hidden') }; });
+console.log('dessin', drawn); assert(drawn.ok && /OK/.test(drawn.status) && drawn.layerHidden, 'dessin au doigt aimanté aux rues');
 await host.type('#cityName', 'Mon quartier');
 await host.screenshot({ path: 'tests/city-picker.png' });
 await host.evaluate(() => window.__kp.city.pickPoint(46.52, 6.63));

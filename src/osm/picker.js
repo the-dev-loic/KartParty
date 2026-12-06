@@ -36,7 +36,7 @@ export function createCityPicker({ el, onCreate, toast }) {
       const L = window.L;
       map = L.map($('#cityMap'), { zoomControl: true }).setView(defaultCenter || [46.52, 6.63], 15);
       L.tileLayer(CONFIG.osm.tileUrl, { maxZoom: 19, attribution: '© contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' }).addTo(map);
-      map.on('click', e => { if (!drawing) pickPoint(e.latlng.lat, e.latlng.lng); });
+      map.on('click', e => pickPoint(e.latlng.lat, e.latlng.lng));
       setupDrawing();
     }
     setTimeout(() => map.invalidateSize(), 50);
@@ -82,31 +82,50 @@ export function createCityPicker({ el, onCreate, toast }) {
       const [x, z] = area.proj.toXZ(lastPoint[0], lastPoint[1]);
       proposals = proposeLoops(area.graph, x, z, CONFIG.osm.lengths[sizeKey], 3, seed++);
       busy = false;
-      if (!proposals.length) { status('Aucun circuit jouable ici 😕 Essaie un autre endroit, une autre longueur, ou ✏️ dessine-le.', 'err'); render(); return; }
-      status(`${proposals.length} circuit${proposals.length > 1 ? 's' : ''} trouvé${proposals.length > 1 ? 's' : ''} : choisis-en un.`, 'ok');
+      if (!proposals.length) { status('Aucun circuit ici 😕 Autre endroit, autre longueur, ou ✏️', 'err'); render(); return; }
+      status(`${proposals.length} circuit${proposals.length > 1 ? 's' : ''} : choisis 👇`, 'ok');
       choose(0); drawProposals(); render();
     }, 30);
   }
 
   // ---------- 2) Dessin au doigt ----------
+  // Une couche transparente au-dessus de la carte capte le doigt pendant le dessin
+  // (la carte ne peut plus « voler » le geste pour se déplacer).
   function setupDrawing() {
-    const box = $('#cityMap');
-    let pts = [];
-    const ll = e => { const t = e.touches ? e.touches[0] : e; const r = box.getBoundingClientRect(); return map.containerPointToLatLng([t.clientX - r.left, t.clientY - r.top]); };
-    const down = e => { if (!drawing || busy) return; e.preventDefault(); pts = [ll(e)]; drawLine?.remove(); drawLine = window.L.polyline(pts, { color: '#6a4c93', weight: 5, dashArray: '6 8' }).addTo(map); };
-    const move = e => { if (!drawing || !pts.length) return; e.preventDefault(); pts.push(ll(e)); drawLine.setLatLngs(pts); };
-    const up = async () => { if (!drawing || pts.length < 2) { pts = []; return; } const done = pts.map(p => [p.lat, p.lng]); pts = []; await finishDrawing(done); };
-    box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); addEventListener('pointerup', up);
+    const layer = $('#drawLayer');
+    let pts = [], id = null;
+    const ll = e => { const r = layer.getBoundingClientRect(); return map.containerPointToLatLng(window.L.point(e.clientX - r.left, e.clientY - r.top)); };
+    layer.addEventListener('pointerdown', e => {
+      if (busy) return;
+      e.preventDefault(); id = e.pointerId; layer.setPointerCapture?.(e.pointerId);
+      pts = [ll(e)]; drawLine?.remove(); clearLayers();
+      drawLine = window.L.polyline(pts, { color: '#6a4c93', weight: 6, dashArray: '8 8' }).addTo(map);
+    });
+    layer.addEventListener('pointermove', e => {
+      if (id !== e.pointerId || !pts.length) return;
+      e.preventDefault();
+      const p = ll(e), last = pts[pts.length - 1];
+      if (map.latLngToContainerPoint(p).distanceTo(map.latLngToContainerPoint(last)) < 4) return;
+      pts.push(p); drawLine.setLatLngs(pts);
+    });
+    const end = async e => {
+      if (id !== e.pointerId) return;
+      id = null;
+      const done = pts.map(p => [p.lat, p.lng]); pts = [];
+      if (done.length < 8) { status('Trait trop court : fais le tour complet du circuit.', 'err'); return; }
+      await finishDrawing(done);
+    };
+    layer.addEventListener('pointerup', end);
+    layer.addEventListener('pointercancel', end);
   }
   function setDrawing(on) {
     drawing = on;
-    if (map) { on ? map.dragging.disable() : map.dragging.enable(); }
+    $('#drawLayer').classList.toggle('hidden', !on);
     $('#cityDraw').classList.toggle('sel', on);
-    $('#cityMap').classList.toggle('drawing', on);
-    if (on) status('✏️ Suis les rues avec le doigt et reviens près du départ.');
+    $('#cityDraw').textContent = on ? '✋ Arrêter' : '✏️ Dessiner';
+    if (on) status('✏️ Fais le tour du circuit avec le doigt, sur les rues.');
   }
   async function finishDrawing(latlons) {
-    const mid = latlons[Math.floor(latlons.length / 2)];
     try {
       await ensureArea(latlons[0][0], latlons[0][1]);
       const xz = latlons.map(p => area.proj.toXZ(p[0], p[1]));
@@ -116,10 +135,9 @@ export function createCityPicker({ el, onCreate, toast }) {
       if (!route) { status('Je n’arrive pas à suivre ce tracé par les rues. Dessine plus près des rues.', 'err'); proposals = []; render(); return; }
       proposals = [{ route, length: q.length || 0, hairpins: q.hairpins || 0, check: q }];
       choose(0); drawProposals(q);
-      status(q.ok ? `Tracé OK : ${(q.length / 1000).toFixed(2)} km ✅` : `Tracé pas jouable : ${q.reason}. Corrige le dessin.`, q.ok ? 'ok' : 'err');
+      status(q.ok ? `Tracé OK : ${(q.length / 1000).toFixed(2)} km ✅` : `Pas jouable : ${q.reason}`, q.ok ? 'ok' : 'err');
       setDrawing(false); render();
     } catch (e) { status(e.message || 'Erreur', 'err'); }
-    void mid;
   }
 
   // ---------- Affichage ----------
@@ -145,7 +163,7 @@ export function createCityPicker({ el, onCreate, toast }) {
 
   function status(t, cls = '') { const s = $('#cityStatus'); s.textContent = t; s.className = 'status ' + cls; }
   function render() {
-    $('#cityProps').innerHTML = proposals.map((p, i) => `<button data-i="${i}" class="${i === chosen ? 'sel' : ''}" style="--c:${COLORS[i % 3]}"><b>${['Rouge', 'Bleu', 'Vert'][i % 3]}</b> ${(p.length / 1000).toFixed(2)} km${p.check && !p.check.ok ? ' ⚠️' : ''}</button>`).join('');
+    $('#cityProps').innerHTML = proposals.map((p, i) => `<button data-i="${i}" class="${i === chosen ? 'sel' : ''}" style="--c:${COLORS[i % 3]}">${(p.length / 1000).toFixed(2)} km${p.check && !p.check.ok ? ' ⚠️' : ''}</button>`).join('');
     document.querySelectorAll('#citySizes button').forEach(b => b.classList.toggle('sel', b.dataset.size === sizeKey));
     const sel = proposals[chosen];
     $('#cityCreate').disabled = busy || !sel || (sel.check && !sel.check.ok);
@@ -176,8 +194,8 @@ export function createCityPicker({ el, onCreate, toast }) {
     try {
       const res = await searchPlace(q);
       $('#cityResults').innerHTML = res.map((r, i) => `<li data-i="${i}">${r.name.replace(/[<>&]/g, '')}</li>`).join('') || '<li>Aucun résultat</li>';
-      $('#cityResults').onclick = e => { const r = res[e.target.dataset.i]; if (r) { map.setView([r.lat, r.lon], 16); $('#cityResults').innerHTML = ''; if (!$('#cityName').value) $('#cityName').value = r.name.split(',')[0]; status('Touche la carte là où tu veux courir.'); } };
-      status(res.length ? 'Choisis un lieu dans la liste.' : 'Aucun lieu trouvé.');
+      $('#cityResults').onclick = e => { const r = res[e.target.dataset.i]; if (r) { map.setView([r.lat, r.lon], 16); $('#cityResults').innerHTML = ''; if (!$('#cityName').value) $('#cityName').value = r.name.split(',')[0]; status('👆 Touche la carte pour avoir des circuits'); } };
+      status(res.length ? 'Choisis un lieu 👇' : 'Aucun lieu trouvé.');
     } catch (e) { status(e.message, 'err'); }
   }
   function locate() {
@@ -199,6 +217,6 @@ export function createCityPicker({ el, onCreate, toast }) {
 
   return {
     open, close, pickPoint, generate, create, finishDrawing, setDrawing,
-    get proposals() { return proposals; }, get chosen() { return chosen; }, get busy() { return busy; },
+    get _map() { return map; }, get proposals() { return proposals; }, get chosen() { return chosen; }, get busy() { return busy; },
   };
 }
