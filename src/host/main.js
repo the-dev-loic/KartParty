@@ -219,20 +219,41 @@ let osmTracks = [];
 let extraTrackButtons = () => osmTracks.map(d => `<button data-track="${d.id}" class="osm ${d.id === trackId ? 'sel' : ''}"><span>🏙️</span>${esc(d.name)}<i class="del" data-del="${d.id}" title="Supprimer">✕</i></button>`).join('')
   + '<button data-city="1" class="add"><span>🗺️</span>Ma ville</button>';
 async function refreshOsm() { osmTracks = await listOsmTracks(); renderTracks(); }
+
+// Villes réelles pré-fabriquées (data/cities, générées par GitHub depuis OpenStreetMap)
+let cityList = [];
+async function loadCities() {
+  try { cityList = await (await fetch('data/cities/index.json', { cache: 'no-cache' })).json(); } catch { cityList = []; }
+  renderCities();
+}
+function renderCities() {
+  const by = new Map();
+  for (const c of cityList) { if (!by.has(c.city)) by.set(c.city, []); by.get(c.city).push(c); }
+  const order = { court: 0, moyen: 1, long: 2 };
+  $('cities').innerHTML = [...by].map(([city, list]) => `<div class="cityrow"><b>${list[0].emoji} ${esc(city)}</b>${list.sort((a, b) => order[a.size] - order[b.size]).map(c => `<button data-cityfile="${c.file}" data-id="${c.id}" class="${c.id === trackId ? 'sel' : ''}" title="${c.buildings} bâtiments · ${c.climb} m de dénivelé">${c.label} ${(c.length / 1000).toFixed(1)} km</button>`).join('')}</div>`).join('');
+  $('cities').classList.toggle('gp', mode === 'gp');
+}
+$('cities').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cityfile]'); if (!b || game.phase !== 'lobby' || mode === 'gp') return;
+  try { const def = await (await fetch(b.dataset.cityfile)).json(); await selectTrack(def.id, def); }
+  catch { toast('Circuit indisponible'); }
+});
 const city = createCityPicker({
   el: $('cityPicker'), toast,
-  onCreate: async def => { await saveOsmTrack(def); await refreshOsm(); await selectTrack(def.id, def); toast(`Circuit « ${def.name} » créé : ${(def.length / 1000).toFixed(2)} km 🏁`); },
+  onCreate: async def => { await saveOsmTrack(def); await refreshOsm();
+await loadCities(); await selectTrack(def.id, def); toast(`Circuit « ${def.name} » créé : ${(def.length / 1000).toFixed(2)} km 🏁`); },
 });
 async function selectTrack(id, source) {
   trackId = id;
   await game.loadTrack(source || id);
   game.setGhost(await getGhost(id));
-  renderTracks(); showRecord();
+  renderTracks(); renderCities(); showRecord();
 }
 $('tracks').addEventListener('click', async e => {
   if (game.phase !== 'lobby') return;
   const del = e.target.closest('[data-del]');
-  if (del) { e.stopPropagation(); if (confirm('Supprimer ce circuit ?')) { await deleteOsmTrack(del.dataset.del); if (trackId === del.dataset.del) await selectTrack('prairie'); await refreshOsm(); } return; }
+  if (del) { e.stopPropagation(); if (confirm('Supprimer ce circuit ?')) { await deleteOsmTrack(del.dataset.del); if (trackId === del.dataset.del) await selectTrack('prairie'); await refreshOsm();
+await loadCities(); } return; }
   if (e.target.closest('[data-city]')) { if (mode === 'gp') { mode = 'race'; renderTracks(); } city.open(osmTracks[0]?.center); return; }
   const b = e.target.closest('[data-track]'); if (!b || mode === 'gp') return;
   const osmDef = osmTracks.find(d => d.id === b.dataset.track);
@@ -418,6 +439,7 @@ keepAwake();
 await loadSettings();
 await loadTrackList();
 await refreshOsm();
+await loadCities();
 game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);
 if (savedBots) { botCount = savedBots.count; botLevel = savedBots.level; }

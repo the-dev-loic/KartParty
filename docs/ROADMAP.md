@@ -74,6 +74,12 @@
 - **Bâtiments au bord des rues** : ils sont reculés au lieu d'être supprimés (avant, presque tous disparaissaient en ville)
 - Maisons cartoon ajoutées là où OpenStreetMap a peu de bâtiments
 
+### v0.9.1 — Villes réelles
+- Circuits pré-fabriqués dans de vraies villes (première : **Payerne**), en court / moyen / long, prêts tout de suite et jouables sans Internet
+- Fabriqués par GitHub depuis OpenStreetMap (vraies rues, bâtiments, relief), vérifiés comme ceux de « Ma ville »
+- Ajouter une ville = une ligne dans `tools/cities.json`
+
 ## À faire
-1. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
+1. Mode « photo » via Cesium ion (vraie ville en 3D photo, en direct) si on le veut
+2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
 2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels dans « Ma ville », variante Google 3D Tiles

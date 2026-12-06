@@ -204,3 +204,13 @@ body:not(.lobby) #setup { display: none; }
   .cityPanel { width: auto; max-height: 46%; box-shadow: 0 -4px 14px rgba(0,0,0,.1); }
 }
 .props { flex-direction: row; flex-wrap: wrap; } .props button { flex: 1; text-align: center; }
+
+/* Villes réelles */
+.cities { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.cities:empty { display: none; }
+.cities .cityrow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.cities .cityrow b { font-size: 13px; margin-right: 2px; }
+.cities button { font: inherit; font-size: 12px; font-weight: 800; border: 3px solid transparent; border-radius: 12px; background: #fff; padding: 4px 8px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+.cities button.sel { border-color: #ff5d73; background: #ffe8ee; }
+.cities.gp button { opacity: .55; pointer-events: none; }
+#setup > * { flex: none; }
