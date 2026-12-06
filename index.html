@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kart Party — écran</title>
   <link rel="stylesheet" href="styles/host.css">
@@ -17,7 +18,24 @@
     <div id="code" title="Code du salon">····</div>
     <p id="status" class="status">Connexion au réseau…</p>
     <ul id="players"></ul>
-    <p class="small">Test sans téléphone : flèches du clavier · <span id="version"></span></p>
+    <button id="startBtn" class="gum big" disabled>Lancer la course 🏁</button>
+    <p id="startHint" class="small">ou le chef 👑 appuie sur 🎁 sur son téléphone · Entrée au clavier</p>
+    <p class="small">Test sans téléphone : flèches + Espace (dérapage) · <span id="version"></span></p>
+  </aside>
+  <div id="hud" class="hidden">
+    <div class="box pos"><b id="hPos">1</b><small id="hPosOf">/1</small></div>
+    <div class="box lap">Tour <b id="hLap">1</b>/<span id="hLaps">3</span></div>
+    <div class="box time" id="hTime">0:00.00</div>
+    <div class="box who" id="hWho"></div>
+    <ol id="hRank"></ol>
+  </div>
+  <div id="count" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+  <aside id="results" class="hidden">
+    <h2>Résultats 🏆</h2>
+    <ol id="resList"></ol>
+    <button id="againBtn" class="gum big">Rejouer 🔁</button>
+    <p class="small">ou le chef 👑 appuie sur 🎁 · Entrée</p>
   </aside>
   <script type="module" src="src/host/main.js"></script>
 </body>

@@ -70,7 +70,16 @@ function handle(m) {
       break;
     case MSG.FULL: $('joinMsg').textContent = 'Le salon est plein.'; net.destroy(); break;
     case MSG.PONG: $('rtt').textContent = Math.round(performance.now() - m.ts) + ' ms'; net.send({ t: MSG.RTT, ms: performance.now() - m.ts }); break;
-    case MSG.STATE: $('info').textContent = (m.leader ? '👑 Chef de salon · ' : '') + m.players + ' joueur' + (m.players > 1 ? 's' : ''); break;
+    case MSG.STATE: {
+      const ord = n => (n === 1 ? '1er' : n + 'e');
+      let t;
+      if (m.phase === 'lobby') t = m.leader ? '👑 Appuie sur 🎁 pour lancer !' : `En attente du chef… (${m.players} joueur${m.players > 1 ? 's' : ''})`;
+      else if (m.phase === 'countdown') t = 'Prêt… 🚦';
+      else if (m.phase === 'race') t = m.finished ? `Arrivé ${ord(m.pos)} 🏁` : `${ord(m.pos)} / ${m.players} · Tour ${m.lap}/${m.laps}`;
+      else t = m.leader ? '🏆 Appuie sur 🎁 pour rejouer' : '🏆 Résultats';
+      $('info').textContent = t;
+      break;
+    }
     case MSG.RUMBLE: navigator.vibrate?.(m.ms); break;
   }
 }

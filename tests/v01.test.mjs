@@ -16,7 +16,6 @@ for (let i=0;i<4;i++){ const p = await open('pad.html?room='+code, 390, 844, 'pa
 let n = await host.evaluate(() => window.__kp.room.players.filter(p=>p.connected).length);
 console.log('connectés', n); if (n!==4) throw 'attendu 4';
 // commandes : gaz + droite sur J1
-const before = await host.evaluate(() => { const k=[...window.__kp.scene.karts?.values?.()||[]]; return null; });
 await pads[0].evaluate(() => { const b=document.querySelector('[data-k=g]'); b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,bubbles:true})); });
 await new Promise(r=>setTimeout(r,500));
 const inp = await host.evaluate(() => window.__kp.room.players[0].input);

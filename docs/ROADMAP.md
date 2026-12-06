@@ -9,8 +9,17 @@
 - Scène de test : un cube par joueur piloté depuis son téléphone ; joueur clavier sur l'hôte
 - Test automatique headless (4 manettes simulées)
 
+### v0.1.1
+- Hôte possible sur téléphone (écran toujours allumé, salon compact)
+
+### v0.2 — Conduire
+- Circuit Prairie (spline) : route, bordures rouge/blanc, damier, arche, arbres sucettes
+- Karts cartoon, physique arcade, hors-piste qui ralentit, murs invisibles, dérapage + mini-turbo
+- Grille de départ, compte à rebours, 3 tours, chrono, classement, résultats, « Rejouer »
+- Lancer depuis l'écran (bouton), le téléphone du chef (🎁) ou le clavier (Entrée)
+- Téléphone : position et tour affichés, vibration sur choc / tour / arrivée
+
 ## À faire
-1. **v0.2 — Conduire** : kart, physique arcade, circuit Prairie (spline), caméra de poursuite, tours + chrono
 2. **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats
 3. **v0.4 — Le lobby** : choix perso/couleur, chef de salon qui lance, bots, profils IndexedDB
 4. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone

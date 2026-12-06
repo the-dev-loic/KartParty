@@ -1,0 +1,106 @@
+// Physique arcade d'un kart + son modèle 3D cartoon.
+import * as THREE from 'three';
+import { CONFIG } from '../core/config.js';
+import { toon } from '../render/style.js';
+
+export function makeKartMesh(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.8), toon(color)); body.position.y = 0.6;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.8), toon(color)); nose.position.set(0, 0.55, -1.6);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 0.5), toon('#2b2d42')); seat.position.set(0, 1.1, 0.7);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), toon('#ffe0bd')); head.position.set(0, 1.75, 0.2);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(color)); helmet.position.set(0, 1.8, 0.2);
+  g.add(body, nose, seat, head, helmet);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.4, 10); wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = toon('#2b2d42');
+  g.userData.wheels = [];
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1.05], [1, 1.05]]) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(x, 0.42, z); g.add(w); g.userData.wheels.push(w);
+  }
+  // étincelles de dérapage
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 4), new THREE.MeshBasicMaterial({ color: '#4cc9f0' }));
+  spark.visible = false; spark.position.set(0, 0.3, 1.6); g.add(spark); g.userData.spark = spark;
+  return g;
+}
+
+export function createKart(x, z, heading) {
+  return { x, z, heading, vx: 0, vz: 0, speed: 0, drift: 0, driftCharge: 0, boost: 0, boostMul: 1, offroad: false, trackIndex: -1, lateral: 0 };
+}
+
+// input : { s, g, b, d }  —  sp : spline du circuit
+export function stepKart(k, input, dt, sp, frozen = false) {
+  const K = CONFIG.kart;
+  const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
+  let fwd = k.vx * fx + k.vz * fz;
+  let side = k.vx * -fz + k.vz * fx;
+
+  // Position sur la piste
+  const loc = sp.locate(k.x, k.z, k.trackIndex);
+  k.trackIndex = loc.i; k.lateral = loc.lateral;
+  k.offroad = Math.abs(loc.lateral) > sp.width / 2 + CONFIG.track.curbWidth;
+
+  if (frozen) input = { s: 0, g: 0, b: 0, d: 0 };
+  const boosting = k.boost > 0;
+  if (boosting) k.boost -= dt; else k.boostMul = 1;
+  const top = K.maxSpeed * (k.offroad && !boosting ? K.offroadMax : 1) * k.boostMul;
+
+  // Accélération / freinage
+  if (boosting) fwd += K.accel * 2 * dt;
+  else if (input.g) fwd += K.accel * dt * (1 - Math.max(0, fwd) / top * 0.6);
+  else if (input.b) fwd -= (fwd > 0 ? K.brake : K.accel) * dt;
+  else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), K.coastDrag * dt);
+  if (fwd > top) fwd -= Math.min(fwd - top, K.brake * dt);
+  fwd = Math.max(-K.reverseMax, fwd);
+
+  // Dérapage : bouton maintenu + direction + vitesse suffisante
+  const D = K.drift;
+  if (input.d && Math.abs(input.s) > 0.3 && fwd > D.minSpeed && !k.drift) k.drift = Math.sign(input.s);
+  if (k.drift && (!input.d || fwd < D.minSpeed * 0.7)) {
+    const lvl = D.levels.filter(l => k.driftCharge >= l).length;
+    if (lvl > 0 && input.d === 0) { k.boost = D.boostTime[lvl - 1]; k.boostMul = D.boost[lvl - 1]; }
+    k.drift = 0; k.driftCharge = 0;
+  }
+  if (k.drift) k.driftCharge += dt * D.chargePerSec * (0.6 + 0.6 * Math.abs(input.s) * Math.sign(input.s) * k.drift + 0.4);
+
+  // Direction : plus vive à basse vitesse, en dérapage le kart pivote vers l'intérieur
+  const speedFrac = Math.min(1, Math.abs(fwd) / K.maxSpeed);
+  let steer = input.s;
+  if (k.drift) steer = k.drift * (0.55 + 0.45 * Math.max(0, input.s * k.drift)) * D.turnBoost - (input.s * k.drift < 0 ? k.drift * 0.4 : 0);
+  const turn = K.turnRate * (1 - (1 - K.turnAtSpeed) * speedFrac) * Math.min(1, Math.abs(fwd) / 4);
+  k.heading -= steer * turn * dt * Math.sign(fwd || 1);
+
+  // Adhérence : la vitesse latérale disparaît (moins en dérapage)
+  const grip = k.drift ? D.grip : K.grip;
+  side -= side * Math.min(1, grip * dt);
+
+  const nfx = -Math.sin(k.heading), nfz = -Math.cos(k.heading);
+  k.vx = nfx * fwd + -nfz * side;
+  k.vz = nfz * fwd + nfx * side;
+  k.x += k.vx * dt; k.z += k.vz * dt;
+  k.speed = fwd;
+
+  // Mur invisible : on renvoie le kart vers la piste
+  const limit = sp.width / 2 + CONFIG.track.wallMargin;
+  const loc2 = sp.locate(k.x, k.z, k.trackIndex);
+  if (Math.abs(loc2.lateral) > limit) {
+    const t = sp.tan[loc2.i], nx = -t[1], nz = t[0], sgn = Math.sign(loc2.lateral);
+    const over = Math.abs(loc2.lateral) - limit;
+    k.x -= nx * sgn * over; k.z -= nz * sgn * over;
+    const vn = k.vx * nx + k.vz * nz;
+    if (vn * sgn > 0) { k.vx -= nx * vn * (1 + K.wallBounce); k.vz -= nz * vn * (1 + K.wallBounce); }
+    k.vx *= 0.92; k.vz *= 0.92;
+    k.speed = k.vx * nfx + k.vz * nfz;
+    k.drift = 0; k.driftCharge = 0;
+    k.hitWall = true;
+  } else k.hitWall = false;
+}
+
+export function updateKartMesh(mesh, k, dt) {
+  mesh.position.set(k.x, 0, k.z);
+  mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0);
+  for (const w of mesh.userData.wheels) w.rotation.x -= k.speed * dt / 0.42;
+  const sp = mesh.userData.spark;
+  const D = CONFIG.kart.drift;
+  sp.visible = !!k.drift && k.driftCharge >= D.levels[0];
+  if (sp.visible) { sp.material.color.set(k.driftCharge >= D.levels[1] ? '#ff9f43' : '#4cc9f0'); sp.scale.setScalar(0.8 + Math.random() * 0.6); }
+}

@@ -20,12 +20,19 @@ Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte march
 ## Carte des fichiers
 | Fichier | Rôle |
 |---|---|
-| `src/core/config.js` | **Tous les réglages** (réseau, couleurs, manette, cube de test) |
+| `src/core/config.js` | **Tous les réglages** (réseau, couleurs, manette, piste, kart, course, caméra) |
 | `src/net/protocol.js` | Types de messages + `sanitize()` (validation de tout ce qui arrive) |
 | `src/net/transport.js` | **Seule porte réseau** : `createHost(code, handlers)` / `createPad(code, handlers)`. Changer de techno = ne toucher que ce fichier |
 | `src/net/room.js` | Salon : code, joueurs, places, **reconnexion par jeton** (place gardée), chef = 1er connecté |
-| `src/host/main.js` | Hôte : Wake Lock (hôte possible sur téléphone), QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches) |
-| `src/host/scene.js` | v0.1 : arène + 1 cube par joueur (remplacée en v0.2) |
+| `src/host/main.js` | Hôte : Wake Lock, QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches + Espace), **bouton « Lancer la course » / « Rejouer »** (ou 🎁 du chef, ou Entrée), HUD, bannières, vibrations |
+| `src/core/game.js` | Phases `lobby → countdown → race → results`, simulation à pas fixe 60 Hz, grille de départ, caméra de poursuite (suit le chef), `simulateSteps(n)` pour les tests |
+| `src/track/spline.js` | Circuit = Catmull-Rom fermée ré-échantillonnée à 1 m ; `locate(x,z,hint)` → indice, distance, écart latéral |
+| `src/track/builder.js` | Herbe, route + bordures (rubans DoubleSide), damier + arche, arbres sucettes fusionnés (1 appel) |
+| `data/tracks/prairie.json` | Points de contrôle, largeur, couleurs du circuit Prairie |
+| `src/race/kart.js` | Physique arcade (accélération, adhérence, hors-piste, mur invisible qui renvoie) + **dérapage / mini-turbo** (bleu puis orange) + modèle 3D |
+| `src/race/ranking.js` | 4 quarts à passer dans l'ordre = 1 tour, progression continue, classement |
+| `src/render/style.js` | `toon()`, `toonColors()`, `mergeColored()` |
+| `src/ui/format.js` | Format du chrono, « 1er/2e » |
 | `src/pad/main.js` | Manette : écran Rejoindre, boutons multi-touch, envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
 | `src/pad/orientation.js` | Paysage forcé (rotation de `#app` si portrait). Tout l'UI de la manette vit dans `#app` |
 | `src/pad/tilt.js` | Volant par inclinaison (gravité `devicemotion`, côté mesuré à la calibration) |
@@ -43,6 +50,8 @@ Autres clés téléphone : `kp.name`, `kp.color`, `kp.room`, `kp.control` (`butt
 ## Tests
 `npm i && npm test` (Chrome dans `/usr/bin/google-chrome`). Vérifie : 4 manettes connectées, commande gaz reçue, ping affiché,
 manette fermée → place gardée → rouverte = même place, paysage forcé, 0 erreur JS.
+`tests/v02.test.mjs` : 3 karts autopilotés finissent 3 tours, classement = ordre d'arrivée, 0 erreur.
+Perf mesurée (1 vue) : ~32 appels de rendu, ~17 k triangles.
 Pièges : chaque page manette doit avoir son propre localStorage (le test préfixe les clés), et l'hôte doit être au premier plan (sinon les minuteries sont ralenties).
 
 ## Conventions

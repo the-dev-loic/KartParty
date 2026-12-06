@@ -2,6 +2,6 @@
   "name": "kartparty",
   "private": true,
   "description": "Outils de test uniquement — le jeu n'a pas d'étape de build.",
-  "scripts": { "test": "node tests/v01.test.mjs" },
+  "scripts": { "test": "node tests/v01.test.mjs && node tests/v02.test.mjs" },
   "devDependencies": { "puppeteer-core": "^24.0.0" }
 }
