@@ -66,7 +66,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     r.lap = createLapState(); r.position = r.player.slot + 1;
     items.resetKart(r.kart); r.kart.classMul = opts.speedMul; r.prevUse = 0; r.botUseAt = 0; r.trace = [];
     r.cam.snap = true;
-    updateKartMesh(r.mesh, r.kart, 0);
+    updateKartMesh(r.mesh, r.kart, 0, sp);
   }
   function syncPlayers(players) {
     const ids = new Set(players.map(p => p.id));
@@ -74,7 +74,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     for (const p of players) {
       let r = racers.get(p.id);
       if (r && (r.charId !== p.character || r.color !== p.color)) { // personnage ou couleur changés : nouveau modèle
-        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); updateKartMesh(r.mesh, r.kart, 0);
+        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
       }
       if (!r) {
         r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
@@ -170,8 +170,9 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   function updateCamera(r, dt) {
     const C = CONFIG.camera, c = r.cam, k = r.kart;
     const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
-    const target = new THREE.Vector3(k.x - fx * C.distance, C.height, k.z - fz * C.distance);
-    const look = new THREE.Vector3(k.x + fx * C.lookAhead, 1.2, k.z + fz * C.lookAhead);
+    const ky = k.y || 0, behindY = sp.hasRelief ? sp.heightAt(k.x - fx * C.distance, k.z - fz * C.distance, k.trackIndex) : 0;
+    const target = new THREE.Vector3(k.x - fx * C.distance, Math.max(ky, behindY) + C.height, k.z - fz * C.distance);
+    const look = new THREE.Vector3(k.x + fx * C.lookAhead, ky + 1.2, k.z + fz * C.lookAhead);
     const a = c.snap ? 1 : 1 - Math.exp(-C.smooth * dt);
     c.snap = false;
     c.pos.lerp(target, a); c.look.lerp(look, a);
@@ -238,14 +239,15 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (!ghost.mesh.visible) return;
     const a = f[Math.max(0, i)], b = f[Math.min(f.length - 1, i + 1)], u = t - i;
     let dh = b[2] - a[2]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-    ghost.mesh.position.set(a[0] + (b[0] - a[0]) * u, 0, a[1] + (b[1] - a[1]) * u);
+    const gx = a[0] + (b[0] - a[0]) * u, gz = a[1] + (b[1] - a[1]) * u;
+    ghost.mesh.position.set(gx, sp.hasRelief ? sp.heightAt(gx, gz) + 0.35 : 0, gz);
     ghost.mesh.rotation.y = a[2] + dh * u;
   }
 
   function frame(dt) {
     acc += Math.min(dt, 0.1);
     while (acc >= STEP) { simulate(STEP); acc -= STEP; }
-    for (const r of racers.values()) updateKartMesh(r.mesh, r.kart, dt);
+    for (const r of racers.values()) updateKartMesh(r.mesh, r.kart, dt, sp);
     updateGhost();
     render(dt);
   }

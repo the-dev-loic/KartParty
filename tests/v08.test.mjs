@@ -11,7 +11,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const host = await browser.newPage(); watch(host); await host.setViewport({ width: 1280, height: 720 });
 await host.evaluateOnNewDocument(mock);
 // Pas d'Internet ici : Overpass répond avec un quartier inventé (grille de rues + bâtiments)
-await host.evaluateOnNewDocument(fx => { const real = window.fetch; let calls = 0; window.__overpassCalls = () => calls; window.fetch = (u, o) => /overpass/.test(String(u)) ? (calls++, Promise.resolve(new Response(fx, { headers: { 'Content-Type': 'application/json' } }))) : real(u, o); }, fixture);
+await host.evaluateOnNewDocument(fx => { const real = window.fetch; let calls = 0; window.__overpassCalls = () => calls; window.fetch = (u, o) => {
+  const url = String(u);
+  if (/overpass/.test(url)) { calls++; return Promise.resolve(new Response(fx, { headers: { 'Content-Type': 'application/json' } })); }
+  if (/open-meteo/.test(url)) { // colline inventée : 40 m de dénivelé sur le quartier
+    const q = new URL(url).searchParams, la = q.get('latitude').split(',').map(Number), lo = q.get('longitude').split(',').map(Number);
+    return Promise.resolve(new Response(JSON.stringify({ elevation: la.map((a, i) => 400 + 20 * Math.sin((a - 46.52) * 2500) + 20 * Math.cos((lo[i] - 6.63) * 1800)) })));
+  }
+  return real(u, o);
+}; }, fixture);
 await host.goto('http://localhost:8765/index.html');
 await host.waitForFunction(() => window.__kp?.game && document.getElementById('status').classList.contains('ok'));
 await host.evaluate(() => document.querySelector('[data-city]').click());
@@ -66,6 +74,19 @@ const irrRaces = await host.evaluate(async () => {
 });
 console.table(irrRaces);
 assert(irrRaces.every(r => r.fin.split('/')[0] === r.fin.split('/')[1]), 'tous les bots finissent sur les circuits irréguliers');
+// Un bâtiment collé à la rue (façade à 5 m du milieu) est reculé, pas supprimé
+const pushed = await host.evaluate(async () => {
+  const { buildCityTrack } = await import('/src/osm/toTrack.js'); const { makeProjection } = await import('/src/osm/geo.js');
+  const proj = makeProjection(46.52, 6.63), mk = (id, x, z) => ({ id, x, z });
+  const route = [mk(1, -200, -200), mk(2, 200, -200), mk(3, 200, 200), mk(4, -200, 200), mk(1, -200, -200)];
+  const ll = (x, z) => { const [lat, lon] = proj.toLatLon(x, z); return { lat, lon }; };
+  const els = [], corners = [[-20, -195], [20, -195], [20, -180], [-20, -180]]; // façade à 5 m de la rue du haut
+  corners.forEach(([x, z], k) => els.push({ type: 'node', id: 100 + k, ...ll(x, z) }));
+  els.push({ type: 'way', id: 900, nodes: [100, 101, 102, 103, 100], tags: { building: 'yes' } });
+  const def = buildCityTrack({ name: 't', center: [46.52, 6.63], route, osm: { elements: els }, proj });
+  const b = def.buildings[0]; return b ? Math.min(...b.p.map(p => Math.abs(p[1] + 200))) : -1;
+});
+console.log('bâtiment reculé à', pushed, 'm du milieu de la rue'); assert(pushed >= 8, 'bâtiment gardé et reculé');
 // Un aller-retour dans la même rue est refusé
 const bad = await host.evaluate(async () => {
   const { checkLoop } = await import('/src/osm/generate.js');
@@ -93,9 +114,10 @@ await host.waitForFunction(() => window.__kp.city.proposals.length > 0 && !windo
 await host.screenshot({ path: 'tests/city-proposals.png' });
 console.log('avant créer', await host.evaluate(() => ({ dis: document.getElementById('cityCreate').disabled, n: window.__kp.city.proposals.length, ch: window.__kp.city.chosen }))); await host.evaluate(() => document.getElementById('cityCreate').click()); await sleep(3000); console.log('erreurs?', errors);
 await host.waitForFunction(() => window.__kp.game.def.osm, { timeout: 15000 });
-const def = await host.evaluate(() => { const d = window.__kp.game.def; return { name: d.name, len: d.length, pts: d.points.length, b: d.buildings.length, t: d.trees.length }; });
+const def = await host.evaluate(() => { const d = window.__kp.game.def, sp = window.__kp.game.track; return { name: d.name, len: d.length, pts: d.points.length, b: d.buildings.length, t: d.trees.length, relief: d.heights ? +(Math.max(...d.heights) - Math.min(...d.heights)).toFixed(1) : 0, climb: d.climb, maxSlope: +Math.max(...sp.h.map((_, i) => Math.abs(sp.slope(i)))).toFixed(3), ctrl: +Math.max(...d.heights.map((h, i) => Math.abs(d.heights[(i + 1) % d.heights.length] - h) / Math.hypot(d.points[(i + 1) % d.points.length][0] - d.points[i][0], d.points[(i + 1) % d.points.length][1] - d.points[i][1]))).toFixed(3) }; });
 console.log('circuit', def);
 assert(def.name === 'Mon quartier' && def.len > 900 && def.b > 10, 'circuit avec bâtiments');
+assert(def.relief > 8 && def.maxSlope <= 0.15, 'relief présent et pente jouable');
 // Course de bots sur le circuit OSM
 const race = await host.evaluate(async () => {
   const { game } = window.__kp; game.start(); let steps = 0;

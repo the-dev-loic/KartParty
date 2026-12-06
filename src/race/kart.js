@@ -69,6 +69,9 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   if (boosting) k.boost -= dt; else k.boostMul = 1;
   const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? K.offroadMax : 1) * k.boostMul * (k.topMul || 1);
 
+  // Pente : ça accélère en descente, ça freine en montée
+  if (sp.hasRelief) { const dir = -Math.sin(k.heading) * sp.tan[loc.i][0] - Math.cos(k.heading) * sp.tan[loc.i][1]; fwd -= CONFIG.kart.slopeAccel * sp.slope(loc.i) * dir * dt; }
+
   // Accélération / freinage
   if (boosting) fwd += K.accel * 2 * dt;
   else if (input.g) fwd += K.accel * dt * (1 - Math.max(0, fwd) / top * 0.6);
@@ -120,8 +123,14 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   } else k.hitWall = false;
 }
 
-export function updateKartMesh(mesh, k, dt) {
-  mesh.position.set(k.x, 0, k.z);
+export function updateKartMesh(mesh, k, dt, sp) {
+  const y = sp?.hasRelief ? sp.h[k.trackIndex] + (Math.abs(k.lateral) > sp.width / 2 ? -0.1 : 0) : 0;
+  k.y = k.y == null ? y : k.y + (y - k.y) * Math.min(1, dt * 12);
+  mesh.position.set(k.x, k.y, k.z);
+  if (sp?.hasRelief) { // le kart se penche avec la pente
+    const dir = -Math.sin(k.heading) * sp.tan[k.trackIndex][0] - Math.cos(k.heading) * sp.tan[k.trackIndex][1];
+    mesh.rotation.x = Math.atan(sp.slope(k.trackIndex) * dir);
+  }
   mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0) + (k.spinAngle || 0);
   // étoile : le kart clignote en couleurs ; bouclier : bulle
   const ud = mesh.userData;
@@ -130,8 +139,8 @@ export function updateKartMesh(mesh, k, dt) {
   ud.bubble.visible = k.shield > 0;
   if (k.shock > 0) mesh.scale.setScalar(0.65); else mesh.scale.setScalar(1);
   for (const w of mesh.userData.wheels) w.rotation.x -= k.speed * dt / 0.42;
-  const sp = mesh.userData.spark;
+  const spark = mesh.userData.spark;
   const D = CONFIG.kart.drift;
-  sp.visible = !!k.drift && k.driftCharge >= D.levels[0];
-  if (sp.visible) { sp.material.color.set(k.driftCharge >= D.levels[1] ? '#ff9f43' : '#4cc9f0'); sp.scale.setScalar(0.8 + Math.random() * 0.6); }
+  spark.visible = !!k.drift && k.driftCharge >= D.levels[0];
+  if (spark.visible) { spark.material.color.set(k.driftCharge >= D.levels[1] ? '#ff9f43' : '#4cc9f0'); spark.scale.setScalar(0.8 + Math.random() * 0.6); }
 }

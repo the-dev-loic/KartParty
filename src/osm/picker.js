@@ -8,6 +8,7 @@ import { fetchRoads, fetchDecor, searchPlace } from './overpass.js';
 import { buildGraph } from './graph.js';
 import { buildCityTrack } from './toTrack.js';
 import { proposeLoops, snapDrawing, checkLoop } from './generate.js';
+import { fetchElevations, gameHeights } from './elevation.js';
 
 let leafletReady = null;
 function loadLeaflet() {
@@ -182,6 +183,13 @@ export function createCityPicker({ el, onCreate, toast }) {
       decor = await fetchDecor([Math.min(...lats) - dLat, Math.min(...lons) - dLon, Math.max(...lats) + dLat, Math.max(...lons) + dLon]);
     } catch { toast?.('Bâtiments indisponibles : circuit créé sans eux.'); }
     const def = buildCityTrack({ name, center: area.center, waypoints: lastPoint ? [lastPoint] : [], route: sel.route, osm: decor, proj: area.proj });
+    // relief : altitude réelle de chaque point du circuit
+    status('Relief du terrain… ⛰️');
+    try {
+      const raw = await fetchElevations(def.points.map(([x, z]) => area.proj.toLatLon(x, z)));
+      def.heights = gameHeights(raw, CONFIG.osm.controlSpacing, def.points);
+      def.climb = Math.round(Math.max(...raw) - Math.min(...raw));
+    } catch { toast?.('Relief indisponible : circuit plat.'); }
     busy = false; render();
     onCreate?.(def);
     close();

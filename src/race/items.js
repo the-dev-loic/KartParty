@@ -21,7 +21,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
       const m = new THREE.Mesh(boxGeo, boxMats[k % boxMats.length]);
       const q = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), qMat); q.position.z = 0.76; m.add(q);
       const q2 = q.clone(); q2.rotation.y = Math.PI; q2.position.z = -0.76; m.add(q2);
-      m.position.set(p[0] + nx * off, 1.2, p[1] + nz * off);
+      m.position.set(p[0] + nx * off, 1.2 + (sp.h ? sp.h[i] : 0), p[1] + nz * off);
       group.add(m);
       boxes.push({ mesh: m, x: m.position.x, z: m.position.z, respawn: 0 });
     }
@@ -35,7 +35,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
   const mats = { banane: toon('#ffd23f'), verte: toon('#7bd389'), rouge: toon('#ff5d73') };
   function spawn(kind, x, z, extra = {}) {
     const mesh = new THREE.Mesh(kind === 'banane' ? bananaGeo : shellGeo, mats[kind]);
-    mesh.position.set(x, kind === 'banane' ? 0.5 : 0.2, z);
+    mesh.position.set(x, (kind === 'banane' ? 0.5 : 0.2) + (sp.hasRelief ? sp.heightAt(x, z) + 0.35 : 0), z);
     group.add(mesh);
     const th = { kind, x, z, vx: 0, vz: 0, mesh, life: I.life[kind], idx: sp.locate(x, z).i, ...extra };
     things.push(th); return th;
@@ -141,6 +141,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
         th.mesh.rotation.y += dt * 12;
       }
       th.mesh.position.x = th.x; th.mesh.position.z = th.z;
+      if (sp.hasRelief && th.kind !== 'banane') th.mesh.position.y = sp.h[th.idx] + 0.55;
       // contact avec un kart
       for (const r of list) {
         if (th.arm > 0 && r === th.owner) continue;

@@ -69,6 +69,11 @@
 - ✏️ Dessiner marche au doigt (couche de dessin au-dessus de la carte)
 - Panneau « Ma ville » compact (sous la carte en portrait) ; textes inutiles retirés de l'écran
 
+### v0.9 — Ma ville en relief
+- **Dénivelé réel** (altitudes Open-Meteo) : la route monte et descend, le sol, les bâtiments, les objets et les caméras suivent ; ça accélère en descente et ça freine en montée
+- **Bâtiments au bord des rues** : ils sont reculés au lieu d'être supprimés (avant, presque tous disparaissaient en ville)
+- Maisons cartoon ajoutées là où OpenStreetMap a peu de bâtiments
+
 ## À faire
 1. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
-2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels et dénivelé dans « Ma ville », variante Google 3D Tiles
+2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels dans « Ma ville », variante Google 3D Tiles

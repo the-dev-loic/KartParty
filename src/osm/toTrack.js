@@ -43,6 +43,18 @@ function distToLoop(p, loop) {
   return best;
 }
 
+// Point le plus proche sur la boucle : distance + direction pour s'en éloigner.
+function nearestOnLoop(p, loop) {
+  let best = { d: Infinity, nx: 0, nz: 0 };
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i], b = loop[(i + 1) % loop.length], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
+    const qx = a[0] + t * dx, qz = a[1] + t * dz, d = Math.hypot(p[0] - qx, p[1] - qz);
+    if (d < best.d) best = { d, nx: (p[0] - qx) / (d || 1), nz: (p[1] - qz) / (d || 1) };
+  }
+  return best;
+}
+
 // route = nœuds du graphe (boucle), osm = réponse Overpass, proj = projection du centre.
 export function routeToPoints(route) {
   let pts = route.map(n => [n.x, n.z]);
@@ -73,6 +85,7 @@ export function buildCityTrack({ name, center, waypoints, route, osm, proj }) {
   const points = startOnStraight(routeToPoints(route));
   const length = loopLength(points);
   const W = O.trackWidth, clear = W / 2 + CONFIG.track.curbWidth + O.buildingClearance;
+  // (les bâtiments trop près sont reculés jusqu'à `clear`)
   // Bâtiments proches, jamais sur la piste
   const nodes = new Map();
   osm = osm || { elements: [] };
@@ -86,7 +99,18 @@ export function buildCityTrack({ name, center, waypoints, route, osm, proj }) {
       const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0]);
       const dc = distToLoop(c, points);
       if (dc > O.decorRadius) continue;
-      if (poly.some(p => distToLoop(p, points) < clear)) continue;
+      // En ville les façades bordent la rue : au lieu de supprimer le bâtiment, on le recule juste ce qu'il faut.
+      let poly2 = poly;
+      for (let pass = 0; pass < 3; pass++) {
+        let worst = null;
+        for (const p of poly2) { const n = nearestOnLoop(p, points); if (n.d < clear && (!worst || n.d < worst.d)) worst = n; }
+        if (!worst) break;
+        const nc = nearestOnLoop(c, points), push = clear - worst.d + 0.3;
+        if (push > O.maxBuildingPush || nc.d < 1) { poly2 = null; break; } // bâtiment sur la route : on l'enlève
+        poly2 = poly2.map(([x, z]) => [x + nc.nx * push, z + nc.nz * push]);
+      }
+      if (!poly2) continue;
+      poly.splice(0, poly.length, ...poly2);
       const h = parseFloat(el.tags.height) || (parseFloat(el.tags['building:levels']) || 0) * 3 || 0;
       buildings.push({ p: poly.map(([x, z]) => [+x.toFixed(1), +z.toFixed(1)]), h: h ? Math.min(h, 60) : 0 });
       if (buildings.length >= O.maxBuildings) break;

@@ -94,7 +94,8 @@ data/ tests/ docs/ CLAUDE.md
 6. ✅ **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
 7. ✅ **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte.
 8. ✅ **v0.8 — Ma ville (OpenStreetMap)** : voir §7.
-9. Plus tard : bataille de ballons, Supabase, relais WebSocket, variante Google 3D Tiles.
+9. ✅ **v0.9 — Ma ville en relief** : dénivelé réel, bâtiments au bord des rues.
+10. Plus tard : bataille de ballons, Supabase, relais WebSocket, variante Google 3D Tiles.
 
 ## 6. Règles de travail pour Claude
 
@@ -123,7 +124,9 @@ Courir sur les **vraies rues** d'un quartier, redessinées dans le style cartoon
 - **Fichiers** : `src/osm/picker.js` (carte sur l'écran), `src/osm/overpass.js` (requête + cache), `src/osm/graph.js` (graphe + A*), `src/osm/toTrack.js` (boucle → spline + liste de décor), `src/track/decor.js` → `ville` (style du décor).
 - **Données** : chaque quartier généré est enregistré dans IndexedDB `osmTracks` `{ id, name, center, points[], spline[], decor[], createdAt }` → rejouable sans réseau et sans redemander Overpass. Bouton « Mes circuits » dans le menu.
 - **Respect des services gratuits** : 1 seule requête Overpass par circuit (mise en cache), délai et message clair si le serveur est saturé, possibilité de changer de serveur Overpass dans `config.js`. Attribution OSM affichée sur l'écran de chargement et les résultats.
-- **Limites v0.8** : zone max 2 km × 2 km, pas de dénivelé (sol plat), ponts et tunnels ignorés.
+- **Relief (v0.9)** : altitudes réelles (Open-Meteo), lissées, exagérées ×1,5, pente max ~14 % ; route, sol, décor, karts et caméras suivent ; la pente agit sur la vitesse.
+- **Bâtiments** : ceux qui bordent la rue sont reculés (pas supprimés) ; maisons cartoon ajoutées si OSM en a peu.
+- **Limites** : rues chargées dans un rayon de 1,3 km, ponts et tunnels ignorés.
 - **Option plus tard** : variante « réaliste » avec Google Photorealistic 3D Tiles (clé payante, PC puissant seulement) ; le moteur de piste reste le même.
 
 ### Tests
