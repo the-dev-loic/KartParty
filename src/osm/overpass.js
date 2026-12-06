@@ -28,7 +28,14 @@ export async function fetchArea(bbox, query) {
       clearTimeout(t);
       if (res.status === 429 || res.status === 504) { lastErr = new Error('Serveur OpenStreetMap saturé, réessaie dans un instant.'); continue; }
       if (!res.ok) { lastErr = new Error('Erreur ' + res.status); continue; }
-      const json = await res.json();
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); }
+      catch { // Overpass répond parfois par une page d'erreur (serveur saturé, requête refusée) : on essaie le suivant
+        const msg = (text.match(/<strong[^>]*>([^<]+)<\/strong>\s*([^<]*)/) || [])[0]?.replace(/<[^>]+>/g, '') || text.slice(0, 160);
+        lastErr = new Error('OpenStreetMap a refusé la demande : ' + msg.trim()); console.warn('[overpass]', url, text.slice(0, 400)); continue;
+      }
+      if (json.remark && !json.elements?.length) { lastErr = new Error('OpenStreetMap : ' + json.remark); continue; }
       cache.set(key, json);
       return json;
     } catch (e) { lastErr = e.name === 'AbortError' ? new Error('OpenStreetMap ne répond pas (délai dépassé).') : e; }
