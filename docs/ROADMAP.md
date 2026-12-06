@@ -19,11 +19,16 @@
 - Lancer depuis l'écran (bouton), le téléphone du chef (🎁) ou le clavier (Entrée)
 - Téléphone : position et tour affichés, vibration sur choc / tour / arrivée
 
+### v0.3 — À plusieurs
+- Écran partagé : 1 vue par joueur (plein écran, haut/bas, quarts ; classement dans le 4e quart à 3 joueurs), HUD par vue
+- Conduite par **inclinaison** refaite : choisie dès l'écran Rejoindre, sens corrigé (testé iOS/Android), volant affiché, 🎯 Recentrer
+- Réglages ⚙️ sur la manette : sensibilité, inverser, gaz automatique
+- Chocs entre karts (avec vibration)
+
 ## À faire
-2. **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats
-3. **v0.4 — Le lobby** : choix perso/couleur, chef de salon qui lance, bots, profils IndexedDB
-4. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone
-5. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
-6. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte
-7. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-8. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. **v0.4 — Le lobby** : choix perso/couleur, chef de salon qui lance, bots, profils IndexedDB
+2. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone
+3. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
+4. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte
+5. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
+6. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

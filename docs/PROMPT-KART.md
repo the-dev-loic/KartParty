@@ -86,8 +86,8 @@ data/ tests/ docs/ CLAUDE.md
 ## 5. Jalons
 
 1. ✅ **v0.1 — Le lien** : salon, QR, manette, cube piloté, latence, reconnexion.
-2. **v0.2 — Conduire** : kart, physique arcade, Prairie (spline), caméra de poursuite, tours + chrono.
-3. **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats.
+2. ✅ **v0.2 — Conduire** : kart, physique arcade, Prairie (spline), caméra de poursuite, tours + chrono.
+3. ✅ **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats.
 4. **v0.4 — Le lobby** : perso/couleur, chef de salon, bots, profils IndexedDB.
 5. **v0.5 — Objets**.
 6. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.

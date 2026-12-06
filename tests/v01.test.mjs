@@ -29,6 +29,7 @@ await pads[1].close(); await host.bringToFront();
 await host.waitForFunction(() => !window.__kp.room.players[1].connected, {timeout: 20000});
 console.log('J2 déconnecté, place gardée:', await host.evaluate(()=>window.__kp.room.players.length));
 const p2 = await open('pad.html?room='+code, 390, 844, 'pad1:');
+await p2.evaluate(() => document.getElementById('go').click()); // prénom déjà mémorisé : un seul tap
 await p2.waitForSelector('#pad:not(.hidden)', {timeout: 8000});
 const r = await host.evaluate(() => ({ n: window.__kp.room.players.length, c: window.__kp.room.players.filter(p=>p.connected).length, slot: window.__kp.room.players[1].slot, name: window.__kp.room.players[1].name }));
 console.log('après reconnexion', r); if (r.n!==4||r.c!==4||r.slot!==slot2) throw 'reconnexion ratée';

@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.2.0',
+  version: '0.3.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -18,7 +18,8 @@ export const CONFIG = {
   },
   room: { maxPlayers: 8 },
   colors: ['#ff5d73', '#4cc9f0', '#ffd23f', '#7bd389', '#b388ff', '#ff9f43', '#f78fb3', '#5eead4'],
-  pad: { tiltMaxDeg: 35, deadZone: 0.06 },
+  pad: { tiltMaxDeg: 28, tiltMinDeg: 12, tiltMaxDegLimit: 50, deadZone: 0.05, tiltCurve: 1.25, tiltSmoothing: 0.35, tiltSideLock: 6.5 },
+  view: { maxPixelRatio: [2, 1.5, 1.25, 1.25] }, // selon le nombre de vues (1, 2, 3, 4)
   track: { subdiv: 12, sampleStep: 1, searchRange: 30, curbWidth: 1.2, wallMargin: 3.5, trees: 140, treeMinDist: 6, treeMaxDist: 45 },
   kart: {
     maxSpeed: 26,        // m/s (~95 km/h)
@@ -28,6 +29,7 @@ export const CONFIG = {
     grip: 7,             // vitesse à laquelle la vitesse latérale disparaît
     offroadMax: 0.5,     // vitesse max hors piste (fraction)
     wallBounce: 0.35,
+    radius: 1.3, bump: 0.6, // chocs entre karts
     drift: { minSpeed: 12, turnBoost: 1.45, grip: 2.2, chargePerSec: 1, levels: [0.8, 1.8], boost: [1.25, 1.4], boostTime: [0.7, 1.1] },
   },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 7 },

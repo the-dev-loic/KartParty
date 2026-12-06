@@ -11,7 +11,6 @@ const $ = id => document.getElementById(id);
 const room = new Room();
 let host = null, code = null;
 $('version').textContent = 'v' + CONFIG.version;
-$('hLaps').textContent = CONFIG.race.laps;
 
 // ---------- Salon / réseau ----------
 function padUrl(c) { const u = new URL('pad.html', location.href); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
@@ -98,10 +97,28 @@ function playersChanged() {
   renderPlayers();
   $('startBtn').disabled = allPlayers().length === 0;
   game.syncPlayers(allPlayers());
-  // la caméra suit le chef (ou le clavier s'il est seul)
-  const lead = room.leader || (kbUsed ? kb : null);
-  if (lead) game.setFocus(lead.id);
+  // une vue par joueur humain connecté (max 4), dans l'ordre des places
+  const humans = room.players.filter(p => p.connected);
+  if (kbUsed) humans.push(kb);
+  game.setViews(humans.map(p => p.id));
+  buildViews();
 }
+
+// Calques HUD : un par vue, posés exactement sur la zone de l'écran partagé.
+function buildViews() {
+  const views = game.views;
+  const n = views.length;
+  $('views').className = 'n' + n; $('hud').className = ($('hud').classList.contains('hidden') ? 'hidden ' : '') + 'n' + n;
+  $('views').innerHTML = views.map(({ racer, rect }) => `
+    <div class="view" data-id="${racer.player.id}" style="left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.w * 100}%;height:${rect.h * 100}%">
+      <span class="who" style="background:${racer.player.color}">${esc(racer.player.name)}</span>
+      <span class="vlap">Tour <b class="l">1</b>/${CONFIG.race.laps}</span>
+      <span class="vpos"><b class="p">1</b><small class="of">/1</small></span>
+      <span class="vboost"></span>
+      <div class="vbanner hidden"></div>
+    </div>`).join('');
+}
+const viewEl = id => document.querySelector(`.view[data-id="${CSS.escape(id)}"]`);
 
 $('startBtn').addEventListener('click', () => leaderAction());
 $('againBtn').addEventListener('click', () => leaderAction());
@@ -113,17 +130,19 @@ function leaderAction() {
 function onPhase(phase) {
   $('lobby').classList.toggle('hidden', phase !== 'lobby');
   $('hud').classList.toggle('hidden', phase === 'lobby' || phase === 'results');
+  $('views').classList.toggle('lobby', phase === 'lobby');
   $('results').classList.toggle('hidden', phase !== 'results');
   $('count').classList.toggle('hidden', phase !== 'countdown');
-  if (phase === 'race') banner('Partez ! 🏁', 900);
+  if (phase === 'race') for (const { racer } of game.views) viewBanner(racer, 'Partez ! 🏁', 900);
   if (phase === 'results') showResults();
 }
 
 function onEvent(ev, r) {
   const p = r.player;
   if (ev === 'wall') rumble(p, 60);
-  if (ev === 'lap') { rumble(p, 120); if (r === game.focus) banner(r.lap.lap === CONFIG.race.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
-  if (ev === 'finish') { rumble(p, 300); if (r === game.focus) banner(`${ordinal(r.position)} ! 🎉`, 2000); }
+  if (ev === 'bump') rumble(p, 80);
+  if (ev === 'lap') { rumble(p, 120); viewBanner(r, r.lap.lap === CONFIG.race.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
+  if (ev === 'finish') { rumble(p, 300); viewBanner(r, `${ordinal(r.position)} ! 🎉`, 3000); }
 }
 const lastRumble = new Map();
 function rumble(p, ms) {
@@ -134,8 +153,13 @@ function rumble(p, ms) {
   host.send(p.connId, { t: MSG.RUMBLE, ms });
 }
 
-let bannerTimer = 0;
-function banner(text, ms) { const b = $('banner'); b.textContent = text; b.classList.remove('hidden'); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.add('hidden'), ms); }
+const bannerTimers = new Map();
+function viewBanner(r, text, ms) {
+  const b = viewEl(r.player.id)?.querySelector('.vbanner'); if (!b) return;
+  b.textContent = text; b.classList.remove('hidden');
+  clearTimeout(bannerTimers.get(r.player.id));
+  bannerTimers.set(r.player.id, setTimeout(() => b.classList.add('hidden'), ms));
+}
 
 function showResults() {
   const list = [...game.racers.values()].sort((a, b) => a.position - b.position);
@@ -147,12 +171,15 @@ function updateHud() {
   const ph = game.phase;
   if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); $('count').textContent = n > 0 ? n : 'GO'; }
   if (ph !== 'race' && ph !== 'countdown') return;
-  const r = game.focus; if (!r) return;
   const all = [...game.racers.values()].sort((a, b) => a.position - b.position);
-  $('hPos').textContent = r.position; $('hPosOf').textContent = '/' + all.length;
-  $('hLap').textContent = Math.max(1, r.lap.lap);
-  $('hTime').textContent = fmtTime(r.lap.finished ? r.lap.finishTime : game.raceTime);
-  $('hWho').textContent = r.player.name; $('hWho').style.background = r.player.color;
+  $('hTime').textContent = fmtTime(game.raceTime);
+  for (const { racer: r } of game.views) {
+    const el = viewEl(r.player.id); if (!el) continue;
+    el.querySelector('.p').textContent = r.position;
+    el.querySelector('.of').textContent = '/' + all.length;
+    el.querySelector('.l').textContent = Math.max(1, r.lap.lap);
+    el.querySelector('.vboost').textContent = r.kart.boost > 0 ? '🔥' : r.kart.drift ? '💨' : '';
+  }
   $('hRank').innerHTML = all.map(x => `<li><span class="dot" style="background:${x.player.color}"></span>${x.position}. ${esc(x.player.name)}${x.lap.finished ? ' 🏁' : ''}</li>`).join('');
 }
 
@@ -191,4 +218,4 @@ playersChanged();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, get code() { return code; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, get code() { return code; } }; // debug + tests

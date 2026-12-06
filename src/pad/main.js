@@ -3,7 +3,7 @@ import { CONFIG } from '../core/config.js';
 import { MSG, PROTOCOL_VERSION } from '../net/protocol.js';
 import { createPad } from '../net/transport.js';
 import { keepLandscape } from './orientation.js';
-import { enableTilt, calibrate, tiltSteer } from './tilt.js';
+import { enableTilt, calibrate, tiltSteer, setSensitivity, setInvert } from './tilt.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -24,7 +24,9 @@ markColor();
 if (!$('name').value) setTimeout(() => $('name').focus(), 300);
 
 let token = store.get('token') || '';
-let control = store.get('control') || 'buttons';
+const canTilt = typeof DeviceMotionEvent !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+let control = store.get('control') || (canTilt ? 'tilt' : 'buttons');
+let autoGas = store.get('autoGas') === '1';
 let net = null, code = '', me = null, wakeLock = null;
 
 $('go').addEventListener('click', async () => {
@@ -32,7 +34,10 @@ $('go').addEventListener('click', async () => {
   const name = $('name').value.trim() || 'Joueur';
   if (code.length !== CONFIG.net.codeLength) { $('joinMsg').textContent = 'Le code a 4 lettres.'; return; }
   store.set('room', code); store.set('name', name); store.set('color', color);
-  if (control === 'tilt') await enableTilt(); // permission iOS : dans le tap
+  if (control === 'tilt' && !(await enableTilt())) { // permission iOS : demandée dans ce tap
+    setControl('buttons');
+    $('joinMsg').textContent = 'Inclinaison refusée : on passe aux boutons.';
+  }
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
   keepAwake();
   $('joinMsg').textContent = 'Connexion…';
@@ -108,19 +113,38 @@ document.querySelectorAll('.pad-btn').forEach(btn => {
 });
 addEventListener('contextmenu', e => e.preventDefault());
 
-// Mode de commande : boutons ← → ou inclinaison (mémorisé).
+// ---------- Mode de commande (inclinaison / boutons) + réglages, mémorisés ----------
+function setControl(c) { control = c; store.set('control', c); applyControl(); }
 function applyControl() {
   const tilt = control === 'tilt';
-  $('ctrl').textContent = tilt ? '🛞 Inclinaison' : '🎮 Boutons';
+  document.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', b.dataset.ctrl === control));
   document.querySelectorAll('.arrow').forEach(b => b.classList.toggle('hidden', tilt));
   $('wheel').classList.toggle('hidden', !tilt);
+  $('tiltSettings').classList.toggle('hidden', !tilt);
 }
-$('ctrl').addEventListener('click', async () => {
-  if (control === 'buttons') { if (await enableTilt()) control = 'tilt'; else alert('Inclinaison refusée : autorise les mouvements dans les réglages.'); }
-  else control = 'buttons';
-  store.set('control', control); applyControl();
-});
-$('calib').addEventListener('click', calibrate);
+document.querySelectorAll('.opt').forEach(b => b.addEventListener('click', async () => {
+  const want = b.dataset.ctrl;
+  // sur l'écran manette, l'autorisation iOS se demande ici (dans le tap)
+  if (want === 'tilt' && me && !(await enableTilt())) { alert('Inclinaison refusée : autorise « Mouvement et orientation » pour ce site dans les réglages.'); return; }
+  setControl(want);
+}));
+$('calib').addEventListener('click', () => { calibrate(); navigator.vibrate?.(30); });
+
+// Sensibilité : 0 = doux (il faut beaucoup tourner) · 100 = vif
+const P = CONFIG.pad;
+const sensToDeg = v => P.tiltMaxDegLimit - (P.tiltMaxDegLimit - P.tiltMinDeg) * v / 100;
+const degToSens = d => Math.round((P.tiltMaxDegLimit - d) / (P.tiltMaxDegLimit - P.tiltMinDeg) * 100);
+const sens = Number(store.get('sens') ?? degToSens(P.tiltMaxDeg));
+$('sens').value = sens; setSensitivity(sensToDeg(sens));
+const sensLabel = v => (v < 34 ? 'douce' : v < 67 ? 'normale' : 'vive');
+$('sensVal').textContent = sensLabel(sens);
+$('sens').addEventListener('input', e => { const v = +e.target.value; setSensitivity(sensToDeg(v)); store.set('sens', v); $('sensVal').textContent = sensLabel(v); });
+$('invert').checked = store.get('invert') === '1'; setInvert($('invert').checked);
+$('invert').addEventListener('change', e => { setInvert(e.target.checked); store.set('invert', e.target.checked ? '1' : '0'); });
+$('autoGas').checked = autoGas;
+$('autoGas').addEventListener('change', e => { autoGas = e.target.checked; store.set('autoGas', autoGas ? '1' : '0'); });
+$('settingsBtn').addEventListener('click', () => $('settings').classList.remove('hidden'));
+$('settingsClose').addEventListener('click', () => $('settings').classList.add('hidden'));
 applyControl();
 
 // ---------- Envoi des commandes (60 Hz) ----------
@@ -129,10 +153,8 @@ setInterval(() => {
   if (!net?.isOpen() || !me) return;
   const s = control === 'tilt' ? tiltSteer() : held.right - held.left;
   if (control === 'tilt') $('wheelInner').style.transform = `rotate(${s * 90}deg)`;
-  net.send({ t: MSG.IN, s: Math.round(s * 100) / 100, g: held.g, b: held.b, d: held.d, i: held.i, seq: ++seq });
+  const g = held.g || (autoGas && !held.b) ? 1 : 0;
+  net.send({ t: MSG.IN, s: Math.round(s * 100) / 100, g, b: held.b, d: held.d, i: held.i, seq: ++seq });
 }, 1000 / CONFIG.net.inputHz);
 
 setInterval(() => { if (net?.isOpen() && me) net.send({ t: MSG.PING, ts: performance.now() }); }, CONFIG.net.pingEveryMs);
-
-// Lien direct depuis le QR code avec un prénom déjà connu → on rejoint tout de suite.
-if (params.get('room') && store.get('name') && control === 'buttons') $('go').click();

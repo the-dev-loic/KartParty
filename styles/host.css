@@ -46,9 +46,7 @@ h1 span { color: #4cc9f0; }
 #hud { position: absolute; inset: 0; pointer-events: none; font-weight: 900; }
 #hud .box { position: absolute; background: #fffaf2; border-radius: 18px; padding: 6px 16px; box-shadow: 0 5px 0 rgba(0,0,0,.15); font-size: 22px; }
 #hud .pos { left: 16px; bottom: 16px; font-size: 26px; } #hud .pos b { font-size: 54px; color: #ff5d73; } #hud .pos small { font-size: 22px; color: #888; }
-#hud .lap { right: 16px; top: 16px; } #hud .time { right: 16px; top: 70px; font-variant-numeric: tabular-nums; }
-#hud .who { left: 16px; top: 16px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
-#hRank { position: absolute; left: 16px; top: 70px; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+#hRank { position: absolute; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 #hRank li { background: rgba(255,250,242,.9); border-radius: 12px; padding: 3px 12px 3px 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
 #hRank .dot, #resList .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
 #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26vmin; font-weight: 900; color: #ffd23f; text-shadow: 0 8px 0 #c9184a, 0 0 30px rgba(0,0,0,.2); pointer-events: none; }
@@ -59,10 +57,34 @@ h1 span { color: #4cc9f0; }
 #resList li { display: flex; gap: 10px; align-items: center; background: #fff; border-radius: 14px; padding: 6px 12px; }
 #resList .t { margin-left: auto; font-variant-numeric: tabular-nums; color: #666; font-weight: 600; }
 @media (max-width: 700px), (max-height: 500px) {
-  #hud .box { font-size: 15px; padding: 4px 10px; } #hud .pos b { font-size: 34px; } #hud .time { top: 50px; } #hRank { top: 50px; } #hRank li { font-size: 12px; }
+  #hRank li { font-size: 12px; }
 }
 
 .gum { font: inherit; font-weight: 900; border: 0; border-radius: 20px; padding: 12px 26px; font-size: 22px; background: #7bd389; color: #fff; box-shadow: 0 6px 0 #3f9a5a; cursor: pointer; margin-top: 8px; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .gum:active { transform: translateY(4px); box-shadow: 0 2px 0 #3f9a5a; }
 .gum:disabled { background: #cfcfcf; box-shadow: 0 6px 0 #a5a5a5; cursor: default; }
 @media (max-width: 700px), (max-height: 500px) { .gum { font-size: 17px; padding: 9px 18px; } }
+
+/* v0.3 : HUD par vue (écran partagé) */
+#views, .view { position: absolute; }
+#views { inset: 0; }
+.view { box-sizing: border-box; border: 3px solid #fffaf2; overflow: hidden; }
+#views.n1 .view { border: 0; }
+.view .who { position: absolute; left: 10px; top: 10px; color: #fff; font-size: 18px; padding: 3px 12px; border-radius: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.4); box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.view .vpos { position: absolute; left: 10px; bottom: 10px; background: #fffaf2; border-radius: 16px; padding: 0 12px; box-shadow: 0 5px 0 rgba(0,0,0,.15); }
+.view .vpos b { font-size: 46px; color: #ff5d73; } .view .vpos small { font-size: 18px; color: #888; }
+.view .vlap { position: absolute; right: 10px; top: 10px; background: #fffaf2; border-radius: 14px; padding: 3px 12px; font-size: 18px; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.view .vboost { position: absolute; right: 10px; bottom: 12px; font-size: 30px; }
+.view .vbanner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 6vmin; font-weight: 900; color: #fff; text-shadow: 0 5px 0 #6a4c93; }
+#views.n3 .view, #views.n4 .view { } 
+#views.n3 .vpos b, #views.n4 .vpos b, #views.n2 .vpos b { font-size: 34px; }
+.chip.time { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #fffaf2; border-radius: 14px; padding: 3px 14px; font-size: 20px; font-variant-numeric: tabular-nums; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+#hud.n2 .chip.time, #hud.n4 .chip.time { top: 50%; transform: translate(-50%, -50%); }
+#hud.n1 #hRank { left: 10px; top: 56px; }
+#hud.n3 #hRank { left: calc(50% + 24px); top: calc(50% + 50px); gap: 8px; }
+#hud.n3 #hRank li { font-size: 22px; padding: 6px 16px 6px 8px; }
+#hud.n3 #hRank::before { content: 'Classement'; font-size: 26px; color: #ff5d73; }
+#hud.n2 #hRank, #hud.n4 #hRank { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  .view .who, .view .vlap { font-size: 13px; } .view .vpos b { font-size: 28px !important; } .chip.time { font-size: 14px; }
+}

@@ -15,9 +15,15 @@
   <!-- Écran 1 : rejoindre -->
   <section id="join" class="screen">
     <h1>Kart <span>Party</span></h1>
-    <label>Code du salon <input id="room" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></label>
-    <label>Ton prénom <input id="name" maxlength="12" autocomplete="nickname" placeholder="Prénom"></label>
+    <div class="row">
+      <label>Code <input id="room" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></label>
+      <label>Prénom <input id="name" maxlength="12" autocomplete="nickname" placeholder="Prénom"></label>
+    </div>
     <div id="colors"></div>
+    <div class="row choice" role="radiogroup" aria-label="Comment tu conduis ?">
+      <button class="opt" data-ctrl="tilt">🛞<b>Inclinaison</b><small>tourne le téléphone</small></button>
+      <button class="opt" data-ctrl="buttons">🎮<b>Boutons</b><small>flèches ◀ ▶</small></button>
+    </div>
     <button id="go" class="gum big">Rejoindre 🏁</button>
     <p id="joinMsg" class="msg"></p>
   </section>
@@ -27,13 +33,16 @@
     <header>
       <span id="me" class="me"></span>
       <span id="info"></span>
-      <button id="ctrl" class="gum small">🎮 Boutons</button>
+      <button id="settingsBtn" class="gum small" aria-label="Réglages">⚙️</button>
       <span id="rtt" class="rtt">… ms</span>
     </header>
     <div class="left">
       <button class="pad-btn arrow" data-k="left">◀</button>
       <button class="pad-btn arrow" data-k="right">▶</button>
-      <div id="wheel" class="wheel hidden"><div id="wheelInner">🛞</div><button id="calib" class="gum small">Recentrer</button></div>
+      <div id="wheel" class="wheel hidden">
+        <div id="wheelInner" class="wheel-ring"><div class="wheel-dot"></div></div>
+        <button id="calib" class="gum small">🎯 Recentrer</button>
+      </div>
     </div>
     <div class="right">
       <button class="pad-btn item" data-k="i">🎁<small>Objet</small></button>
@@ -42,6 +51,24 @@
       <button class="pad-btn gas" data-k="g">⏩<small>Gaz</small></button>
     </div>
     <div id="overlay" class="overlay hidden"><p id="overlayMsg">Reconnexion…</p></div>
+
+    <!-- Réglages -->
+    <div id="settings" class="overlay hidden">
+      <div class="card">
+        <h2>Réglages</h2>
+        <div class="row choice small">
+          <button class="opt" data-ctrl="tilt">🛞<b>Inclinaison</b></button>
+          <button class="opt" data-ctrl="buttons">🎮<b>Boutons</b></button>
+        </div>
+        <div id="tiltSettings">
+          <label class="slider">Sensibilité <input id="sens" type="range" min="0" max="100"><span id="sensVal"></span></label>
+          <label class="check"><input id="invert" type="checkbox"> Inverser le sens</label>
+          <p class="tip">Tiens le téléphone comme un volant, écran face à toi, puis appuie sur 🎯 Recentrer.</p>
+        </div>
+        <label class="check"><input id="autoGas" type="checkbox"> Gaz automatique (plus facile)</label>
+        <button id="settingsClose" class="gum">OK</button>
+      </div>
+    </div>
   </section>
 </div>
 <script type="module" src="src/pad/main.js"></script>

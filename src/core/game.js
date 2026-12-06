@@ -1,5 +1,5 @@
 // Déroulé d'une partie : lobby → countdown → race → results → lobby.
-// Possède le rendu (scène, caméra de poursuite) et la simulation à pas fixe.
+// Possède le rendu (scène, écran partagé avec une caméra de poursuite par joueur) et la simulation à pas fixe.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { buildSpline } from '../track/spline.js';
@@ -14,7 +14,6 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   const sp = buildSpline(def);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(def.theme.sky);
   scene.fog = new THREE.Fog(def.theme.sky, 90, 260);
@@ -22,16 +21,15 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(30, 60, 20); scene.add(sun);
   scene.add(buildTrack(sp, def));
 
-  const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400);
-  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-
-  const racers = new Map(); // id -> { player, kart, mesh, lap, position }
-  let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0, focusId = null;
+  const overview = new THREE.PerspectiveCamera(50, 1, 0.1, 600); // quand aucune vue joueur
+  const racers = new Map(); // id -> { player, kart, mesh, lap, position, cam }
+  let viewIds = [];          // karts qui ont une vue, dans l'ordre (max 4)
+  let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0;
 
   function setPhase(p) { phase = p; phaseTime = 0; onPhase?.(p); }
 
+  // ---------- Grille / joueurs ----------
   function gridPosition(slot) {
-    // derrière la ligne, 2 par rangée
     const row = Math.floor(slot / 2), col = slot % 2;
     const back = Math.round((CONFIG.race.gridRowGap * row + 6) / sp.step);
     const i = (sp.N - back) % sp.N;
@@ -39,24 +37,26 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const off = (col ? 1 : -1) * CONFIG.race.gridSpacing / 2 * 1.4;
     return { x: p[0] + nx * off, z: p[1] + nz * off, heading: Math.atan2(-t[0], -t[1]), i };
   }
-
   function placeOnGrid(r) {
     const g = gridPosition(r.player.slot);
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
+    r.cam.snap = true;
     updateKartMesh(r.mesh, r.kart, 0);
   }
-
-  // Synchronise les karts avec la liste des joueurs (arrivées / départs).
   function syncPlayers(players) {
     const ids = new Set(players.map(p => p.id));
     for (const [id, r] of racers) if (!ids.has(id)) { scene.remove(r.mesh); racers.delete(id); }
     for (const p of players) {
       let r = racers.get(p.id);
-      if (!r) { r = { player: p, mesh: makeKartMesh(p.color) }; scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r); }
+      if (!r) {
+        r = { player: p, mesh: makeKartMesh(p.color), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
+        scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r);
+      }
       r.player = p;
     }
-    if (!focusId || !racers.has(focusId)) focusId = players[0]?.id || null;
+    const kept = viewIds.filter(id => racers.has(id));
+    if (kept.length !== viewIds.length) { viewIds = kept; resize(); }
   }
 
   function start() {
@@ -65,18 +65,18 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     raceTime = 0; firstFinish = 0;
     setPhase('countdown');
   }
-
   function backToLobby() { for (const r of racers.values()) placeOnGrid(r); setPhase('lobby'); }
 
+  // ---------- Simulation ----------
   function simulate(dt) {
     phaseTime += dt;
     if (phase === 'countdown' && phaseTime >= CONFIG.race.countdown) setPhase('race');
     const racing = phase === 'race';
     if (racing) raceTime += dt;
     for (const r of racers.values()) {
-      const frozen = phase === 'countdown' || r.lap.finished && phase !== 'lobby';
-      const input = r.lap.finished ? { s: 0, g: 0, b: 1, d: 0 } : r.player.input;
-      stepKart(r.kart, input, dt, sp, frozen && !r.lap.finished);
+      const done = r.lap.finished && phase !== 'lobby';
+      const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.player.input;
+      stepKart(r.kart, input, dt, sp, phase === 'countdown');
       if (r.kart.hitWall && Math.abs(r.kart.speed) > 8) onEvent?.('wall', r);
       if (racing) {
         const ev = updateLap(r.lap, r.kart, sp, raceTime, CONFIG.race.laps);
@@ -84,48 +84,102 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
         if (ev === 'finish' && !firstFinish) firstFinish = raceTime;
       }
     }
+    bumpKarts();
     if (racing) {
-      rank([...racers.values()]);
-      const all = [...racers.values()];
+      const all = rank([...racers.values()]);
       if (all.length && (all.every(r => r.lap.finished) || (firstFinish && raceTime - firstFinish > CONFIG.race.endAfterFirstSec))) setPhase('results');
     }
   }
 
-  function updateCamera(dt, snap) {
-    const r = racers.get(focusId);
-    const C = CONFIG.camera;
-    if (!r) { camera.position.set(sp.pts[0][0] + 30, 40, sp.pts[0][1] + 30); camera.lookAt(sp.pts[0][0], 0, sp.pts[0][1]); return; }
-    const k = r.kart, fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
-    const target = new THREE.Vector3(k.x - fx * C.distance, C.height, k.z - fz * C.distance);
-    const look = new THREE.Vector3(k.x + fx * C.lookAhead, 1.2, k.z + fz * C.lookAhead);
-    const a = snap ? 1 : 1 - Math.exp(-C.smooth * dt);
-    camPos.lerp(target, a); camLook.lerp(look, a);
-    camera.position.copy(camPos); camera.lookAt(camLook);
-    camera.fov = C.fov + Math.max(0, k.speed) / CONFIG.kart.maxSpeed * 10 + (k.boost > 0 ? 6 : 0);
-    camera.updateProjectionMatrix();
+  // Chocs entre karts : on les écarte et on échange un peu de vitesse.
+  function bumpKarts() {
+    const list = [...racers.values()], R = CONFIG.kart.radius * 2;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i].kart, b = list[j].kart;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= R || d === 0) continue;
+      const nx = dx / d, nz = dz / d, push = (R - d) / 2;
+      a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+      const rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+      if (rel < 0) { const k = -rel * CONFIG.kart.bump; a.vx -= nx * k; a.vz -= nz * k; b.vx += nx * k; b.vz += nz * k; }
+      if (phase === 'race' && Math.abs(rel) > 3) { onEvent?.('bump', list[i]); onEvent?.('bump', list[j]); }
+    }
   }
 
+  // ---------- Caméras / écran partagé ----------
+  function updateCamera(r, dt) {
+    const C = CONFIG.camera, c = r.cam, k = r.kart;
+    const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
+    const target = new THREE.Vector3(k.x - fx * C.distance, C.height, k.z - fz * C.distance);
+    const look = new THREE.Vector3(k.x + fx * C.lookAhead, 1.2, k.z + fz * C.lookAhead);
+    const a = c.snap ? 1 : 1 - Math.exp(-C.smooth * dt);
+    c.snap = false;
+    c.pos.lerp(target, a); c.look.lerp(look, a);
+    c.camera.position.copy(c.pos); c.camera.lookAt(c.look);
+    c.camera.fov = C.fov + Math.max(0, k.speed) / CONFIG.kart.maxSpeed * 10 + (k.boost > 0 ? 6 : 0);
+  }
+
+  // Fractions de l'écran, y depuis le haut. 2 joueurs : haut/bas ; 3-4 : quarts (le 4e quart sert au classement si 3).
+  function layout(n) {
+    if (n <= 1) return [{ x: 0, y: 0, w: 1, h: 1 }];
+    if (n === 2) return [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }];
+    return [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }].slice(0, n);
+  }
+
+  let rects = [], W = 1, H = 1;
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight);
+    const n = Math.min(4, Math.max(1, viewIds.length));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.view.maxPixelRatio[n - 1]));
+    renderer.setSize(W, H, false);
+    rects = layout(viewIds.length);
   }
   addEventListener('resize', resize); resize();
 
-  let lastFocus = null;
+  function render(dt) {
+    renderer.setScissorTest(true);
+    if (!viewIds.length) {
+      const p = sp.pts[0];
+      overview.aspect = W / H; overview.updateProjectionMatrix();
+      overview.position.set(p[0] + 70, 75, p[1] + 50); overview.lookAt(p[0] + 45, 0, p[1] - 30);
+      renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
+      renderer.render(scene, overview);
+      return;
+    }
+    viewIds.forEach((id, i) => {
+      const r = racers.get(id), q = rects[i]; if (!r || !q) return;
+      updateCamera(r, dt);
+      const x = Math.round(q.x * W), w = Math.round(q.w * W), h = Math.round(q.h * H), y = Math.round(H - (q.y + q.h) * H);
+      r.cam.camera.aspect = w / h; r.cam.camera.updateProjectionMatrix();
+      renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+      renderer.render(scene, r.cam.camera);
+    });
+    if (viewIds.length === 3) { // 4e quart vide : fond crème sous le classement (DOM)
+      const x = Math.round(W / 2), h = Math.round(H / 2);
+      renderer.setViewport(x, 0, W - x, h); renderer.setScissor(x, 0, W - x, h);
+      const prev = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0xfffaf2); renderer.clear(); renderer.setClearColor(prev);
+    }
+  }
+
   function frame(dt) {
     acc += Math.min(dt, 0.1);
     while (acc >= STEP) { simulate(STEP); acc -= STEP; }
     for (const r of racers.values()) updateKartMesh(r.mesh, r.kart, dt);
-    updateCamera(dt, lastFocus !== focusId); lastFocus = focusId;
-    renderer.render(scene, camera);
+    render(dt);
   }
 
   return {
     frame, syncPlayers, start, backToLobby,
     simulateSteps(n) { for (let i = 0; i < n; i++) simulate(STEP); }, // tests : avance sans rendu
     get phase() { return phase; }, get phaseTime() { return phaseTime; }, get raceTime() { return raceTime; },
-    get racers() { return racers; }, get focus() { return racers.get(focusId); },
-    setFocus(id) { if (racers.has(id)) focusId = id; },
+    get racers() { return racers; },
+    setViews(ids) {
+      const next = ids.filter(id => racers.has(id)).slice(0, 4);
+      if (next.join() === viewIds.join()) return;
+      for (const id of next) if (!viewIds.includes(id)) racers.get(id).cam.snap = true;
+      viewIds = next; resize();
+    },
+    get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
     track: sp, def, renderer,
   };
 }
