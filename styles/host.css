@@ -27,3 +27,16 @@ h1 span { color: #4cc9f0; }
 #players .meta { font-size: 12px; font-weight: 500; color: #666; }
 #players .crown { font-size: 16px; }
 .small { font-size: 11px; color: #888; }
+
+/* Hôte sur téléphone / petit écran */
+@media (max-width: 700px), (max-height: 500px) {
+  #lobby { top: 8px; left: 8px; bottom: auto; max-height: calc(100% - 16px); width: min(300px, 60vw); padding: 12px; border-radius: 20px; }
+  h1 { font-size: 24px; margin-bottom: 6px; }
+  #qr svg { width: 130px; height: 130px; }
+  #code { font-size: 36px; letter-spacing: 6px; }
+  .hint { font-size: 12px; }
+  #players li { padding: 5px 10px; }
+}
+@media (max-width: 500px) and (orientation: portrait) {
+  #lobby { width: calc(100% - 16px); }
+}

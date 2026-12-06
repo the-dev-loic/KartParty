@@ -24,7 +24,7 @@ Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte march
 | `src/net/protocol.js` | Types de messages + `sanitize()` (validation de tout ce qui arrive) |
 | `src/net/transport.js` | **Seule porte réseau** : `createHost(code, handlers)` / `createPad(code, handlers)`. Changer de techno = ne toucher que ce fichier |
 | `src/net/room.js` | Salon : code, joueurs, places, **reconnexion par jeton** (place gardée), chef = 1er connecté |
-| `src/host/main.js` | Hôte : QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches) |
+| `src/host/main.js` | Hôte : Wake Lock (hôte possible sur téléphone), QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches) |
 | `src/host/scene.js` | v0.1 : arène + 1 cube par joueur (remplacée en v0.2) |
 | `src/pad/main.js` | Manette : écran Rejoindre, boutons multi-touch, envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
 | `src/pad/orientation.js` | Paysage forcé (rotation de `#app` si portrait). Tout l'UI de la manette vit dans `#app` |

@@ -109,6 +109,13 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
+// Garder l'écran allumé (indispensable si l'hôte est un téléphone ou une tablette).
+let wakeLock = null;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+addEventListener('pointerdown', keepAwake, { once: true });
+keepAwake();
+
 renderPlayers();
 start();
 requestAnimationFrame(frame);
