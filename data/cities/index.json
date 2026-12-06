@@ -1,1 +1,35 @@
-[]
+[
+ {
+  "id": "city-payerne-court",
+  "city": "Payerne",
+  "size": "court",
+  "label": "Court",
+  "emoji": "🇨🇭",
+  "length": 1109,
+  "climb": 14,
+  "buildings": 262,
+  "file": "data/cities/payerne-court.json"
+ },
+ {
+  "id": "city-payerne-moyen",
+  "city": "Payerne",
+  "size": "moyen",
+  "label": "Moyen",
+  "emoji": "🇨🇭",
+  "length": 1750,
+  "climb": 16,
+  "buildings": 433,
+  "file": "data/cities/payerne-moyen.json"
+ },
+ {
+  "id": "city-payerne-long",
+  "city": "Payerne",
+  "size": "long",
+  "label": "Long",
+  "emoji": "🇨🇭",
+  "length": 2620,
+  "climb": 42,
+  "buildings": 438,
+  "file": "data/cities/payerne-long.json"
+ }
+]
