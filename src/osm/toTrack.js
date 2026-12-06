@@ -52,13 +52,30 @@ export function routeToPoints(route) {
   return resample(chaikin(pts, O.smoothing), O.controlSpacing);
 }
 
+// La ligne de départ va sur la portion la plus droite du circuit (la grille a besoin de place derrière).
+function startOnStraight(points) {
+  const N = points.length, w = 4;
+  let best = 0, bestTurn = Infinity;
+  for (let i = 0; i < N; i++) {
+    let turn = 0;
+    for (let k = -w * 2; k < w; k++) { // surtout derrière la ligne (la grille)
+      const a = points[(i + k - 1 + N) % N], b = points[(i + k + N) % N], c = points[(i + k + 1 + N) % N];
+      let d = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])); if (d > Math.PI) d = 2 * Math.PI - d;
+      turn += d;
+    }
+    if (turn < bestTurn) { bestTurn = turn; best = i; }
+  }
+  return points.slice(best).concat(points.slice(0, best));
+}
+
 export function buildCityTrack({ name, center, waypoints, route, osm, proj }) {
   const O = CONFIG.osm;
-  const points = routeToPoints(route);
+  const points = startOnStraight(routeToPoints(route));
   const length = loopLength(points);
   const W = O.trackWidth, clear = W / 2 + CONFIG.track.curbWidth + O.buildingClearance;
   // Bâtiments proches, jamais sur la piste
   const nodes = new Map();
+  osm = osm || { elements: [] };
   for (const el of osm.elements) if (el.type === 'node') nodes.set(el.id, el);
   const buildings = [], trees = [];
   for (const el of osm.elements) {

@@ -4,20 +4,22 @@ import { CONFIG } from '../core/config.js';
 
 const cache = new Map();
 
-export function buildQuery([s, w, n, e]) {
-  const bb = `${s.toFixed(5)},${w.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`;
-  const roads = CONFIG.osm.roadTypes.join('|');
-  return `[out:json][timeout:25];(
-    way["highway"~"^(${roads})$"]["area"!="yes"](${bb});
-    way["building"](${bb});
-    node["natural"="tree"](${bb});
-  );out body;>;out skel qt;`;
+const bbStr = ([s, w, n, e]) => `${s.toFixed(5)},${w.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`;
+// 1) les rues seulement (léger) — pour proposer/dessiner les circuits
+export function roadsQuery(bbox) {
+  return `[out:json][timeout:25];way["highway"~"^(${CONFIG.osm.roadTypes.join('|')})$"]["area"!="yes"](${bbStr(bbox)});out body;>;out skel qt;`;
 }
+// 2) le décor (bâtiments, arbres) autour du circuit choisi
+export function decorQuery(bbox) {
+  return `[out:json][timeout:25];(way["building"](${bbStr(bbox)});node["natural"="tree"](${bbStr(bbox)}););out body;>;out skel qt;`;
+}
+export const fetchRoads = bbox => fetchArea(bbox, roadsQuery(bbox));
+export const fetchDecor = bbox => fetchArea(bbox, decorQuery(bbox));
 
-export async function fetchArea(bbox) {
-  const key = bbox.map(v => v.toFixed(4)).join(',');
+export async function fetchArea(bbox, query) {
+  const key = query;
   if (cache.has(key)) return cache.get(key);
-  const body = 'data=' + encodeURIComponent(buildQuery(bbox));
+  const body = 'data=' + encodeURIComponent(query);
   let lastErr = null;
   for (const url of CONFIG.osm.overpassUrls) {
     try {

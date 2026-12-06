@@ -1,9 +1,13 @@
-// Écran « Ma ville » (sur l'hôte) : carte, recherche d'adresse, points touchés → boucle sur les vraies rues → circuit.
+// Écran « Ma ville » (sur l'hôte).
+//  1) On touche la carte là où on veut courir → le jeu propose 3 circuits sur les vraies rues.
+//  2) Ou « ✏️ Dessiner » : on suit les rues avec le doigt, le tracé est aimanté aux rues.
+// Chaque circuit est vérifié (jamais trop près de lui-même) avant d'être proposé.
 import { CONFIG } from '../core/config.js';
-import { makeProjection, haversine } from './geo.js';
-import { fetchArea, searchPlace } from './overpass.js';
-import { buildGraph, routeLoop } from './graph.js';
-import { buildCityTrack, loopLength } from './toTrack.js';
+import { makeProjection } from './geo.js';
+import { fetchRoads, fetchDecor, searchPlace } from './overpass.js';
+import { buildGraph } from './graph.js';
+import { buildCityTrack } from './toTrack.js';
+import { proposeLoops, snapDrawing, checkLoop } from './generate.js';
 
 let leafletReady = null;
 function loadLeaflet() {
@@ -16,125 +20,185 @@ function loadLeaflet() {
   return leafletReady;
 }
 
+const COLORS = ['#ff5d73', '#4cc9f0', '#7bd389'];
+
 export function createCityPicker({ el, onCreate, toast }) {
   const $ = sel => el.querySelector(sel);
-  let map = null, markers = [], line = null, points = []; // points = [lat, lon]
-  let area = null; // { bbox, osm, proj, graph, center }
-  let route = null, busy = false, reqId = 0;
+  let map = null, layers = [], pin = null, drawLine = null;
+  let area = null;         // { center, bbox, proj, graph }
+  let proposals = [];      // [{ route, length, hairpins }]
+  let chosen = -1, busy = false, drawing = false, sizeKey = 'moyen', seed = 1, lastPoint = null;
 
   async function open(defaultCenter) {
     el.classList.remove('hidden');
-    await loadLeaflet();
+    try { await loadLeaflet(); } catch { status('Impossible de charger la carte (connexion ?).', 'err'); return; }
     if (!map) {
       const L = window.L;
       map = L.map($('#cityMap'), { zoomControl: true }).setView(defaultCenter || [46.52, 6.63], 15);
       L.tileLayer(CONFIG.osm.tileUrl, { maxZoom: 19, attribution: '© contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' }).addTo(map);
-      map.on('click', e => addPoint(e.latlng.lat, e.latlng.lng));
+      map.on('click', e => { if (!drawing) pickPoint(e.latlng.lat, e.latlng.lng); });
+      setupDrawing();
     }
     setTimeout(() => map.invalidateSize(), 50);
     render();
   }
-  function close() { el.classList.add('hidden'); }
+  function close() { setDrawing(false); el.classList.add('hidden'); }
 
-  function addPoint(lat, lon) {
-    if (busy) return;
-    if (points.length >= CONFIG.osm.maxPoints) { toast?.(`${CONFIG.osm.maxPoints} points maximum`); return; }
-    points.push([lat, lon]);
-    const L = window.L;
-    if (L && map) markers.push(L.marker([lat, lon], { title: 'Point ' + points.length }).addTo(map).bindTooltip(String(points.length), { permanent: true, direction: 'top' }));
-    update();
-  }
-  function undo() { points.pop(); markers.pop()?.remove(); update(); }
-  function clear() { points = []; markers.forEach(m => m.remove()); markers = []; route = null; drawRoute(); update(); }
-
-  function bboxFor(pts) {
-    const m = CONFIG.osm.areaMargin;
-    const lats = pts.map(p => p[0]), lons = pts.map(p => p[1]);
-    const c = [(Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lons) + Math.max(...lons)) / 2];
-    const dLat = m / 111320, dLon = m / (111320 * Math.cos(c[0] * Math.PI / 180));
-    return { bbox: [Math.min(...lats) - dLat, Math.min(...lons) - dLon, Math.max(...lats) + dLat, Math.max(...lons) + dLon], center: c };
-  }
-  const inside = (b, p) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
-
-  // Recalcule la boucle à chaque point ajouté (avec une seule requête Overpass tant que la zone suffit).
-  async function update() {
-    render();
-    if (points.length < 2) { route = null; drawRoute(); return; }
-    const id = ++reqId;
-    const { bbox, center } = bboxFor(points);
-    const sizeKm = Math.max(haversine([bbox[0], bbox[1]], [bbox[2], bbox[1]]), haversine([bbox[0], bbox[1]], [bbox[0], bbox[3]])) / 1000;
-    if (sizeKm > CONFIG.osm.maxAreaKm) { status(`Zone trop grande (${sizeKm.toFixed(1)} km) : rapproche les points.`, 'err'); return; }
-    try {
-      if (!area || !points.every(p => inside(area.bbox, p))) {
-        status('Chargement des rues… 🗺️');
-        busy = true; render();
-        const osm = await fetchArea(bbox);
-        busy = false;
-        if (id !== reqId) return;
-        const proj = makeProjection(center[0], center[1]);
-        area = { bbox, osm, proj, graph: buildGraph(osm, proj), center };
-      }
-      const wp = points.map(p => area.proj.toXZ(p[0], p[1]));
-      route = routeLoop(area.graph, wp);
-      if (!route) { status('Pas de chemin par les rues entre ces points.', 'err'); drawRoute(); render(); return; }
-      drawRoute();
-      const L = loopLength(route.map(n => [n.x, n.z]));
-      const ok = L >= CONFIG.osm.minLength && L <= CONFIG.osm.maxLength;
-      status(`Boucle : ${(L / 1000).toFixed(2)} km ${ok ? '✅' : L < CONFIG.osm.minLength ? '— un peu courte, ajoute un point plus loin' : '— trop longue, rapproche les points'}`, ok ? 'ok' : 'err');
-      route.length_m = L;
-    } catch (e) {
-      busy = false; status(e.message || 'Erreur OpenStreetMap', 'err');
+  // ---------- Rues de la zone (une requête légère, gardée tant qu'on reste dans la zone) ----------
+  async function ensureArea(lat, lon) {
+    if (area) {
+      const [x, z] = area.proj.toXZ(lat, lon);
+      if (Math.hypot(x, z) < CONFIG.osm.roadRadius * 0.55) return area;
     }
-    render();
+    const R = CONFIG.osm.roadRadius, dLat = R / 111320, dLon = R / (111320 * Math.cos(lat * Math.PI / 180));
+    const bbox = [lat - dLat, lon - dLon, lat + dLat, lon + dLon];
+    status('Chargement des rues… 🗺️'); busy = true; render();
+    try {
+      const osm = await fetchRoads(bbox);
+      const proj = makeProjection(lat, lon);
+      const graph = buildGraph(osm, proj);
+      if (graph.nodes.size < 20) throw new Error('Pas assez de rues ici. Essaie plus près d’une ville ou d’un village.');
+      area = { center: [lat, lon], bbox, proj, graph };
+      return area;
+    } finally { busy = false; render(); }
   }
 
-  function drawRoute() {
-    const L = window.L; if (!L || !map) return;
-    line?.remove(); line = null;
-    if (route) line = L.polyline(route.map(n => [n.lat, n.lon]), { color: '#ff5d73', weight: 7, opacity: 0.85 }).addTo(map);
+  // ---------- 1) Un point → des propositions ----------
+  async function pickPoint(lat, lon) {
+    if (busy) return;
+    lastPoint = [lat, lon];
+    const L = window.L;
+    pin?.remove(); if (L && map) pin = L.marker([lat, lon], { title: 'Départ' }).addTo(map);
+    clearLayers(); proposals = []; chosen = -1; render();
+    try {
+      await ensureArea(lat, lon);
+      generate();
+    } catch (e) { status(e.message || 'Erreur OpenStreetMap', 'err'); }
   }
+  function generate() {
+    if (!area || !lastPoint) return;
+    status('Je cherche des circuits… 🔎'); busy = true; render();
+    setTimeout(() => { // laisse l'écran se rafraîchir
+      const [x, z] = area.proj.toXZ(lastPoint[0], lastPoint[1]);
+      proposals = proposeLoops(area.graph, x, z, CONFIG.osm.lengths[sizeKey], 3, seed++);
+      busy = false;
+      if (!proposals.length) { status('Aucun circuit jouable ici 😕 Essaie un autre endroit, une autre longueur, ou ✏️ dessine-le.', 'err'); render(); return; }
+      status(`${proposals.length} circuit${proposals.length > 1 ? 's' : ''} trouvé${proposals.length > 1 ? 's' : ''} : choisis-en un.`, 'ok');
+      choose(0); drawProposals(); render();
+    }, 30);
+  }
+
+  // ---------- 2) Dessin au doigt ----------
+  function setupDrawing() {
+    const box = $('#cityMap');
+    let pts = [];
+    const ll = e => { const t = e.touches ? e.touches[0] : e; const r = box.getBoundingClientRect(); return map.containerPointToLatLng([t.clientX - r.left, t.clientY - r.top]); };
+    const down = e => { if (!drawing || busy) return; e.preventDefault(); pts = [ll(e)]; drawLine?.remove(); drawLine = window.L.polyline(pts, { color: '#6a4c93', weight: 5, dashArray: '6 8' }).addTo(map); };
+    const move = e => { if (!drawing || !pts.length) return; e.preventDefault(); pts.push(ll(e)); drawLine.setLatLngs(pts); };
+    const up = async () => { if (!drawing || pts.length < 2) { pts = []; return; } const done = pts.map(p => [p.lat, p.lng]); pts = []; await finishDrawing(done); };
+    box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); addEventListener('pointerup', up);
+  }
+  function setDrawing(on) {
+    drawing = on;
+    if (map) { on ? map.dragging.disable() : map.dragging.enable(); }
+    $('#cityDraw').classList.toggle('sel', on);
+    $('#cityMap').classList.toggle('drawing', on);
+    if (on) status('✏️ Suis les rues avec le doigt et reviens près du départ.');
+  }
+  async function finishDrawing(latlons) {
+    const mid = latlons[Math.floor(latlons.length / 2)];
+    try {
+      await ensureArea(latlons[0][0], latlons[0][1]);
+      const xz = latlons.map(p => area.proj.toXZ(p[0], p[1]));
+      const route = snapDrawing(area.graph, xz);
+      const q = checkLoop(route);
+      clearLayers();
+      if (!route) { status('Je n’arrive pas à suivre ce tracé par les rues. Dessine plus près des rues.', 'err'); proposals = []; render(); return; }
+      proposals = [{ route, length: q.length || 0, hairpins: q.hairpins || 0, check: q }];
+      choose(0); drawProposals(q);
+      status(q.ok ? `Tracé OK : ${(q.length / 1000).toFixed(2)} km ✅` : `Tracé pas jouable : ${q.reason}. Corrige le dessin.`, q.ok ? 'ok' : 'err');
+      setDrawing(false); render();
+    } catch (e) { status(e.message || 'Erreur', 'err'); }
+    void mid;
+  }
+
+  // ---------- Affichage ----------
+  function clearLayers() { layers.forEach(l => l.remove()); layers = []; drawLine?.remove(); drawLine = null; }
+  function drawProposals(check) {
+    const L = window.L; if (!L || !map) return;
+    clearLayers();
+    proposals.forEach((p, i) => {
+      const line = L.polyline(p.route.map(n => [n.lat, n.lon]), { color: COLORS[i % 3], weight: i === chosen ? 8 : 5, opacity: i === chosen ? 0.95 : 0.45 }).addTo(map);
+      line.on('click', () => { choose(i); drawProposals(check); render(); });
+      layers.push(line);
+    });
+    // endroits où le tracé passe trop près de lui-même
+    if (check?.closeSpots) for (const [a] of check.closeSpots.slice(0, 20)) {
+      const [la, lo] = area.proj.toLatLon(check.points[a][0], check.points[a][1]);
+      layers.push(L.circleMarker([la, lo], { radius: 10, color: '#ff0000', fillOpacity: 0.3 }).addTo(map));
+    }
+    const sel = proposals[chosen];
+    map.invalidateSize();
+    if (sel) map.fitBounds(L.polyline(sel.route.map(n => [n.lat, n.lon])).getBounds(), { padding: [40, 40], maxZoom: 17 });
+  }
+  function choose(i) { chosen = i; }
 
   function status(t, cls = '') { const s = $('#cityStatus'); s.textContent = t; s.className = 'status ' + cls; }
   function render() {
-    $('#cityCount').textContent = `${points.length} / ${CONFIG.osm.maxPoints} points`;
-    const L = route?.length_m || 0;
-    $('#cityCreate').disabled = busy || !route || points.length < CONFIG.osm.minPoints || L < CONFIG.osm.minLength || L > CONFIG.osm.maxLength;
-    $('#cityUndo').disabled = !points.length || busy;
+    $('#cityProps').innerHTML = proposals.map((p, i) => `<button data-i="${i}" class="${i === chosen ? 'sel' : ''}" style="--c:${COLORS[i % 3]}"><b>${['Rouge', 'Bleu', 'Vert'][i % 3]}</b> ${(p.length / 1000).toFixed(2)} km${p.check && !p.check.ok ? ' ⚠️' : ''}</button>`).join('');
+    document.querySelectorAll('#citySizes button').forEach(b => b.classList.toggle('sel', b.dataset.size === sizeKey));
+    const sel = proposals[chosen];
+    $('#cityCreate').disabled = busy || !sel || (sel.check && !sel.check.ok);
+    $('#cityMore').disabled = busy || !lastPoint || !area;
   }
 
-  function create() {
-    if (!route || !area) return;
+  async function create() {
+    const sel = proposals[chosen]; if (!sel || !area) return;
     const name = $('#cityName').value.trim() || 'Ma ville';
-    const def = buildCityTrack({ name, center: area.center, waypoints: points, route, osm: area.osm, proj: area.proj });
+    status('Construction du quartier… 🏗️'); busy = true; render();
+    // décor : bâtiments et arbres autour du circuit choisi (2e requête, plus lourde, seulement maintenant)
+    let decor = null;
+    try {
+      const lats = sel.route.map(n => n.lat), lons = sel.route.map(n => n.lon), m = CONFIG.osm.decorMargin;
+      const dLat = m / 111320, dLon = m / (111320 * Math.cos(area.center[0] * Math.PI / 180));
+      decor = await fetchDecor([Math.min(...lats) - dLat, Math.min(...lons) - dLon, Math.max(...lats) + dLat, Math.max(...lons) + dLon]);
+    } catch { toast?.('Bâtiments indisponibles : circuit créé sans eux.'); }
+    const def = buildCityTrack({ name, center: area.center, waypoints: lastPoint ? [lastPoint] : [], route: sel.route, osm: decor, proj: area.proj });
+    busy = false; render();
     onCreate?.(def);
     close();
   }
 
-  // Recherche d'adresse
+  // ---------- Recherche, position ----------
   async function search() {
     const q = $('#citySearch').value.trim(); if (!q) return;
     status('Recherche…');
     try {
       const res = await searchPlace(q);
       $('#cityResults').innerHTML = res.map((r, i) => `<li data-i="${i}">${r.name.replace(/[<>&]/g, '')}</li>`).join('') || '<li>Aucun résultat</li>';
-      $('#cityResults').onclick = e => { const r = res[e.target.dataset.i]; if (r) { map.setView([r.lat, r.lon], 16); $('#cityResults').innerHTML = ''; status('Touche la carte dans des rues pour placer tes points.'); if (!$('#cityName').value) $('#cityName').value = r.name.split(',')[0]; } };
+      $('#cityResults').onclick = e => { const r = res[e.target.dataset.i]; if (r) { map.setView([r.lat, r.lon], 16); $('#cityResults').innerHTML = ''; if (!$('#cityName').value) $('#cityName').value = r.name.split(',')[0]; status('Touche la carte là où tu veux courir.'); } };
       status(res.length ? 'Choisis un lieu dans la liste.' : 'Aucun lieu trouvé.');
     } catch (e) { status(e.message, 'err'); }
   }
   function locate() {
     if (!navigator.geolocation) { status('Position indisponible sur cet appareil.', 'err'); return; }
     status('Recherche de ta position…');
-    navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 16); status('Touche la carte dans des rues pour placer tes points.'); },
+    navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 16); pickPoint(p.coords.latitude, p.coords.longitude); },
       () => status('Position refusée ou introuvable.', 'err'), { timeout: 10000 });
   }
 
   $('#citySearchBtn').addEventListener('click', search);
   $('#citySearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); search(); } });
   $('#cityLocate').addEventListener('click', locate);
-  $('#cityUndo').addEventListener('click', undo);
-  $('#cityClear').addEventListener('click', clear);
+  $('#cityProps').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { choose(+b.dataset.i); drawProposals(proposals[chosen]?.check); render(); } });
+  $('#citySizes').addEventListener('click', e => { const b = e.target.closest('[data-size]'); if (!b) return; sizeKey = b.dataset.size; render(); if (lastPoint && area) generate(); });
+  $('#cityMore').addEventListener('click', generate);
+  $('#cityDraw').addEventListener('click', () => setDrawing(!drawing));
   $('#cityCreate').addEventListener('click', create);
   $('#cityClose').addEventListener('click', close);
 
-  return { open, close, addPoint, undo, clear, create, get route() { return route; }, get points() { return points; }, get busy() { return busy; }, update };
+  return {
+    open, close, pickPoint, generate, create, finishDrawing, setDrawing,
+    get proposals() { return proposals; }, get chosen() { return chosen; }, get busy() { return busy; },
+  };
 }

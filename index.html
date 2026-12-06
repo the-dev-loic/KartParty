@@ -28,20 +28,17 @@
     <div id="cityMap"></div>
     <aside class="cityPanel">
       <h2>🗺️ Ma ville</h2>
-      <p class="small">Crée un circuit sur les vraies rues d'un quartier.</p>
       <div class="row"><input id="citySearch" placeholder="Adresse, ville, école…" autocomplete="off"><button id="citySearchBtn" class="mini wide">🔎</button></div>
       <ul id="cityResults"></ul>
       <button id="cityLocate" class="mini wide">📍 Autour de moi</button>
-      <ol class="steps">
-        <li>Touche la carte dans des rues : 3 à 8 points.</li>
-        <li>Le jeu relie les points par les rues et ferme la boucle.</li>
-        <li>Donne un nom et crée le circuit.</li>
-      </ol>
-      <p id="cityCount" class="small"></p>
+      <p class="hint1"><b>👆 Touche la carte</b> là où tu veux courir : je te propose des circuits sur les vraies rues.</p>
+      <div class="seg" id="citySizes"><button data-size="court">Court</button><button data-size="moyen">Moyen</button><button data-size="long">Long</button></div>
       <p id="cityStatus" class="status">Cherche un lieu, puis touche la carte.</p>
-      <div class="row"><button id="cityUndo" class="mini wide">↩️ Annuler</button><button id="cityClear" class="mini wide">🧹 Effacer</button></div>
+      <div id="cityProps" class="props"></div>
+      <div class="row"><button id="cityMore" class="mini wide" disabled>🔄 Autres circuits</button><button id="cityDraw" class="mini wide">✏️ Dessiner</button></div>
+      <p class="small">✏️ Dessiner : suis les rues avec le doigt (ou la souris) et reviens au départ.</p>
       <input id="cityName" placeholder="Nom du circuit" maxlength="24">
-      <button id="cityCreate" class="gum" disabled>Créer le circuit 🏁</button>
+      <button id="cityCreate" class="gum" disabled>Créer ce circuit 🏁</button>
       <button id="cityClose" class="mini wide">✕ Fermer</button>
       <p class="small">Données © contributeurs OpenStreetMap</p>
     </aside>

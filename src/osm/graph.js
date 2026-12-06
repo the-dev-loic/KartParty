@@ -20,7 +20,22 @@ export function buildGraph(osm, proj) {
       a.edges.push({ to: b, len, way: el.id }); b.edges.push({ to: a, len, way: el.id });
     }
   }
-  return { nodes, nearest: (x, z) => nearest(nodes, x, z) };
+  // index spatial pour trouver vite le nœud le plus proche
+  const cell = 60, idx = new Map();
+  for (const n of nodes.values()) { if (!n.edges.length) continue; const k = Math.floor(n.x / cell) + ',' + Math.floor(n.z / cell); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(n); }
+  const near = (x, z) => {
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    for (let r = 0; r < 12; r++) {
+      let best = null, bd = Infinity;
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        for (const n of idx.get((cx + dx) + ',' + (cz + dz)) || []) { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = n; } }
+      }
+      if (best) return best;
+    }
+    return nearest(nodes, x, z);
+  };
+  return { nodes, nearest: near };
 }
 
 function nearest(nodes, x, z) {
@@ -31,7 +46,7 @@ function nearest(nodes, x, z) {
 
 const ekey = (a, b) => (a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id);
 
-export function astar(start, goal, used = new Set()) {
+export function astar(start, goal, used = new Set(), penalty = CONFIG.osm.reusePenalty) {
   if (start === goal) return [start];
   const open = new Map([[start.id, start]]), g = new Map([[start.id, 0]]), f = new Map([[start.id, 0]]), from = new Map();
   const h = n => Math.hypot(n.x - goal.x, n.z - goal.z);
@@ -43,7 +58,7 @@ export function astar(start, goal, used = new Set()) {
     if (cur === goal) { const path = [cur]; while (from.has(cur.id)) { cur = from.get(cur.id); path.unshift(cur); } return path; }
     open.delete(cur.id);
     for (const e of cur.edges) {
-      const pen = used.has(ekey(cur, e.to)) ? CONFIG.osm.reusePenalty : 1;
+      const pen = used.has(ekey(cur, e.to)) ? penalty : 1;
       const tg = g.get(cur.id) + e.len * pen;
       if (tg < (g.get(e.to.id) ?? Infinity)) { from.set(e.to.id, cur); g.set(e.to.id, tg); f.set(e.to.id, tg + h(e.to)); open.set(e.to.id, e.to); }
     }

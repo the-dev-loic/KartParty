@@ -172,3 +172,14 @@ body:not(.lobby) #setup { display: none; }
 .tracks button.add { border-style: dashed; border-color: #b388ff; }
 .leaflet-container { font: inherit; }
 .cityPanel > input { flex: none; }
+
+/* v0.8.1 : propositions et dessin */
+.hint1 { margin: 0; font-size: 14px; }
+.props { display: flex; flex-direction: column; gap: 6px; }
+.props button { font: inherit; font-weight: 700; text-align: left; border: 3px solid transparent; border-left: 10px solid var(--c); border-radius: 12px; background: #fff; padding: 8px 10px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.1); }
+.props button.sel { border-color: var(--c); background: #fff7f9; }
+#cityDraw.sel { background: #ff5d73; box-shadow: 0 4px 0 #c9184a; }
+#cityMap.drawing { cursor: crosshair; touch-action: none; }
+#citySizes { justify-content: center; }
+.cityPanel > * { flex: none; }
+.cityPanel .mini.wide { height: 36px; }

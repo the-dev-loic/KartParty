@@ -112,8 +112,8 @@ Courir sur les **vraies rues** d'un quartier, redessinées dans le style cartoon
 ### Déroulé pour le joueur
 1. Sur **l'écran** (seul l'hôte décide), on choisit « 🗺️ Ma ville » → une carte s'ouvre (**Leaflet** + tuiles OSM, avec la mention « © contributeurs OpenStreetMap »).
 2. Il cherche un lieu (adresse via **Nominatim**, 1 requête/s max, avec un en-tête d'identification) ou utilise « Autour de moi » (géolocalisation, seulement s'il le demande).
-3. Il touche 3 à 8 points dans des rues : le jeu calcule une **boucle de 1 à 3 km** sur les vraies routes. Il voit la longueur et peut annuler/ajouter des points.
-4. « Valider » → l'hôte génère le circuit (écran de chargement avec une petite animation), puis la course démarre normalement.
+3. Il **touche un seul point** : le jeu **propose 3 circuits** sur les vraies rues autour (Court / Moyen / Long, « Autres circuits »). Ou il **dessine** la boucle au doigt, aimantée aux rues.
+4. Chaque circuit est **vérifié** (pas d'aller-retour, jamais à moins de 30 m de lui-même, longueur, demi-tours) avant d'être proposé. « Créer ce circuit » → bâtiments chargés autour, circuit enregistré.
 
 ### Technique
 - **Routes et bâtiments** : une requête **Overpass API** sur la zone (rectangle autour du tracé + 150 m) : `highway=*` praticables (pas d'autoroute ni d'escaliers), `building=*` avec `height` ou `building:levels`, plus parcs, eau, arbres (`natural=tree`).

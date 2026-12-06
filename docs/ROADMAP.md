@@ -59,6 +59,12 @@
 - Circuits enregistrés (IndexedDB) et rejouables sans réseau, supprimables
 - Données © contributeurs OpenStreetMap (attribution sur la carte et aux résultats)
 
+### v0.8.1 — Ma ville refait
+- On touche **un seul point** : le jeu propose **3 circuits** autour (Court / Moyen / Long, 🔄 autres propositions)
+- **✏️ Dessiner** : suivre les rues au doigt, le tracé est aimanté aux rues (zigzags nettoyés)
+- **Chaque circuit est vérifié** avant d'être proposé : jamais d'aller-retour ni de portion qui repasse trop près (cause des bugs : murs bizarres, karts renvoyés, tours mal comptés)
+- Départ placé sur une ligne droite ; rues chargées une fois, bâtiments seulement à la création (plus rapide, moins de pannes)
+
 ## À faire
 1. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
 2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels et dénivelé dans « Ma ville », variante Google 3D Tiles

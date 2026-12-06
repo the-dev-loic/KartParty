@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.8.0',
+  version: '0.8.1',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -58,10 +58,15 @@ export const CONFIG = {
     nominatimUrl: 'https://nominatim.openstreetmap.org/search',
     tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     timeoutMs: 30000,
-    roadTypes: ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'primary_link', 'secondary_link', 'tertiary_link'],
-    areaMargin: 400,          // m autour des points pour la requête
+    roadTypes: ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'primary_link', 'secondary_link', 'tertiary_link'], // pas de « service » (parkings, allées)
+    roadRadius: 1300,         // m autour du point touché : rues chargées une seule fois
+    decorMargin: 120,         // m autour du circuit choisi : bâtiments et arbres
+    lengths: { court: 1000, moyen: 1600, long: 2400 },
+    proposalAttempts: 400, proposalPenalty: 40, drawPenalty: 2, drawSampling: 45,
+    minGap: 30,               // m : deux portions du circuit jamais plus proches (sinon le jeu les confond)
+    minAlongSeparation: 90,   // m le long de la piste à partir desquels on vérifie
+    maxHairpins: 3,
     maxAreaKm: 2.5,           // côté max de la zone
-    minPoints: 3, maxPoints: 8,
     minLength: 500, maxLength: 3500, // m
     reusePenalty: 6,          // rue déjà prise : 6× plus chère (évite les allers-retours)
     smoothing: 2, controlSpacing: 16, trackWidth: 14,

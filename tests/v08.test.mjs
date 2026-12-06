@@ -5,7 +5,7 @@ const mock = readFileSync(new URL('./mock-peer.js', import.meta.url), 'utf8');
 const fixture = readFileSync(new URL('./fixtures/overpass-grid.json', import.meta.url), 'utf8');
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader'], protocolTimeout: 180000 });
 const errors = [];
-const watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type()==='error' && !/Failed to load resource|ERR_|tile/.test(m.text()) && errors.push(m.text())); };
+const watch = p => { p.on('pageerror', e => errors.push(e.message + ' @ ' + (e.stack||'').split('\n').slice(0,3).join(' | '))); p.on('console', m => m.type()==='error' && !/Failed to load resource|ERR_|tile/.test(m.text()) && errors.push(m.text())); };
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const host = await browser.newPage(); watch(host); await host.setViewport({ width: 1280, height: 720 });
@@ -16,18 +16,81 @@ await host.goto('http://localhost:8765/index.html');
 await host.waitForFunction(() => window.__kp?.game && document.getElementById('status').classList.contains('ok'));
 await host.evaluate(() => document.querySelector('[data-city]').click());
 await host.waitForFunction(() => window.L && document.querySelector('#cityMap .leaflet-container, #cityMap.leaflet-container'));
-// 4 points en carré (≈ 330 m de côté) autour du centre du quartier
-const d = 0.0015, lat0 = 46.52, lon0 = 6.63;
-const pts = [[lat0 + d, lon0 - d * 1.45], [lat0 + d, lon0 + d * 1.45], [lat0 - d, lon0 + d * 1.45], [lat0 - d, lon0 - d * 1.45]];
-for (const [la, lo] of pts) { await host.evaluate((la, lo) => window.__kp.city.addPoint(la, lo), la, lo); await sleep(250); }
-await host.waitForFunction(() => window.__kp.city.route && !document.getElementById('cityCreate').disabled, { timeout: 15000 });
+// Un seul point touché au milieu du quartier → propositions
+await host.evaluate(() => window.__kp.city.pickPoint(46.52, 6.63));
+await host.waitForFunction(() => window.__kp.city.proposals.length > 0 && !window.__kp.city.busy, { timeout: 20000 });
+const props = await host.evaluate(async () => {
+  const { checkLoop } = await import('/src/osm/generate.js');
+  return window.__kp.city.proposals.map(p => { const q = checkLoop(p.route); return { km: +(p.length / 1000).toFixed(2), ok: q.ok, reason: q.reason }; });
+});
+console.log('propositions', props);
+assert(props.length >= 2 && props.every(p => p.ok), 'au moins 2 circuits jouables proposés');
 const st = await host.evaluate(() => ({ status: document.getElementById('cityStatus').textContent, calls: window.__overpassCalls() }));
-console.log('boucle', st); assert(/km ✅/.test(st.status), 'boucle valide'); assert(st.calls <= 2, 'peu de requêtes Overpass');
+console.log(st); assert(st.calls === 1, 'une seule requête pour les rues');
+// « Long » → nouvelles propositions sans nouvelle requête
+await host.evaluate(() => document.querySelector('#citySizes [data-size=long]').click());
+await host.waitForFunction(() => !window.__kp.city.busy && window.__kp.city.proposals.length, { timeout: 20000 });
+const longKm = await host.evaluate(() => window.__kp.city.proposals[0].length / 1000);
+console.log('long', longKm.toFixed(2), 'km'); assert(longKm > 1.7, 'circuit long plus long');
+assert(await host.evaluate(() => window.__overpassCalls()) === 1, 'pas de nouvelle requête');
+// Quartier irrégulier (rues tordues, impasses, rues parallèles à 18 m) : on trouve quand même des circuits valides
+const irr = await host.evaluate(async () => {
+  const osm = await (await fetch('/tests/fixtures/quartier-irregulier.json')).json();
+  const { makeProjection } = await import('/src/osm/geo.js'); const { buildGraph } = await import('/src/osm/graph.js');
+  const { proposeLoops, checkLoop } = await import('/src/osm/generate.js');
+  const g = buildGraph(osm, makeProjection(46.53, 6.64)), out = [];
+  for (const [x, z] of [[0, 0], [-250, 200], [300, -150]]) for (const L of [1000, 1600, 2400]) {
+    const t = performance.now(); const p = proposeLoops(g, x, z, L, 3, 1);
+    out.push({ at: x + ',' + z, L, n: p.length, ok: p.every(q => checkLoop(q.route).ok), ms: Math.round(performance.now() - t) });
+  }
+  return out;
+});
+console.table(irr);
+assert(irr.filter(r => r.n > 0).length >= 7 && irr.every(r => r.ok), 'quartier irrégulier : circuits trouvés et valides');
+assert(irr.every(r => r.ms < 4000), 'recherche rapide');
+// Course de bots sur 3 circuits du quartier irrégulier : tout le monde finit, tours comptés
+const irrRaces = await host.evaluate(async () => {
+  const osm = await (await fetch('/tests/fixtures/quartier-irregulier.json')).json();
+  const { makeProjection } = await import('/src/osm/geo.js'); const { buildGraph } = await import('/src/osm/graph.js');
+  const { proposeLoops } = await import('/src/osm/generate.js'); const { buildCityTrack } = await import('/src/osm/toTrack.js');
+  const proj = makeProjection(46.53, 6.64), g = buildGraph(osm, proj), { game } = window.__kp, out = [];
+  for (const [x, z, L] of [[0, 0, 1600], [-250, 200, 1000], [300, -150, 2400]]) {
+    const p = proposeLoops(g, x, z, L, 1, 3)[0];
+    const def = buildCityTrack({ name: 'Irr', center: [46.53, 6.64], route: p.route, osm: null, proj });
+    await game.loadTrack(def); game.start(); let steps = 0, stuck = 0;
+    while (game.phase !== 'results' && steps < 60 * 500) { game.simulateSteps(6); steps += 6; }
+    out.push({ km: (def.length / 1000).toFixed(2), sec: Math.round(steps / 60), fin: [...game.racers.values()].filter(r => r.lap.finished).length + '/' + game.racers.size });
+  }
+  await game.loadTrack('prairie');
+  return out;
+});
+console.table(irrRaces);
+assert(irrRaces.every(r => r.fin.split('/')[0] === r.fin.split('/')[1]), 'tous les bots finissent sur les circuits irréguliers');
+// Un aller-retour dans la même rue est refusé
+const bad = await host.evaluate(async () => {
+  const { checkLoop } = await import('/src/osm/generate.js');
+  const a = { id: 1, x: 0, z: 0 }, b = { id: 2, x: 0, z: -400 }, c = { id: 3, x: 300, z: -400 };
+  return checkLoop([a, b, c, b, a]).reason;
+});
+console.log('aller-retour :', bad); assert(/même rue/.test(bad), 'aller-retour refusé');
+// Dessin au doigt : un carré à peu près le long des rues
+const drawn = await host.evaluate(async () => {
+  const d = 0.0015, la = 46.52, lo = 6.63, pts = [];
+  const corners = [[la + d, lo - d * 1.45], [la + d, lo + d * 1.45], [la - d, lo + d * 1.45], [la - d, lo - d * 1.45], [la + d, lo - d * 1.45]];
+  for (let i = 0; i < 4; i++) for (let t = 0; t < 1; t += 0.05) pts.push([corners[i][0] + (corners[i + 1][0] - corners[i][0]) * t, corners[i][1] + (corners[i + 1][1] - corners[i][1]) * t]);
+  await window.__kp.city.finishDrawing(pts);
+  const p = window.__kp.city.proposals[0];
+  return { km: p.length / 1000, ok: !p.check || p.check.ok, status: document.getElementById('cityStatus').textContent };
+});
+console.log('dessin', drawn); assert(drawn.ok && /OK/.test(drawn.status), 'dessin aimanté aux rues');
 await host.type('#cityName', 'Mon quartier');
 await host.screenshot({ path: 'tests/city-picker.png' });
-await host.evaluate(() => document.getElementById('cityCreate').click());
-await host.waitForFunction(() => window.__kp.game.def.osm, { timeout: 10000 });
-const def = await host.evaluate(() => { const d = window.__kp.game.def; return { name: d.name, len: d.length, pts: d.points.length, b: d.buildings.length, t: d.trees.length, sel: document.querySelector('#tracks .osm.sel')?.textContent }; });
+await host.evaluate(() => window.__kp.city.pickPoint(46.52, 6.63));
+await host.waitForFunction(() => window.__kp.city.proposals.length > 0 && !window.__kp.city.busy, { timeout: 20000 });
+await host.screenshot({ path: 'tests/city-proposals.png' });
+console.log('avant créer', await host.evaluate(() => ({ dis: document.getElementById('cityCreate').disabled, n: window.__kp.city.proposals.length, ch: window.__kp.city.chosen }))); await host.evaluate(() => document.getElementById('cityCreate').click()); await sleep(3000); console.log('erreurs?', errors);
+await host.waitForFunction(() => window.__kp.game.def.osm, { timeout: 15000 });
+const def = await host.evaluate(() => { const d = window.__kp.game.def; return { name: d.name, len: d.length, pts: d.points.length, b: d.buildings.length, t: d.trees.length }; });
 console.log('circuit', def);
 assert(def.name === 'Mon quartier' && def.len > 900 && def.b > 10, 'circuit avec bâtiments');
 // Course de bots sur le circuit OSM

@@ -40,12 +40,13 @@ Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte march
 | `sw.js`, `manifest.webmanifest` (écran), `manifest-pad.webmanifest` (manette), `icons/` | PWA : réseau d'abord (délai 3 s), cache en secours |
 | `src/audio/sfx.js` | **Sons synthétisés WebAudio** (aucun fichier) : `unlock()` au 1er geste, `sfx.*` (décompte, départ, boîte, objet, turbo, choc, éclair, étoile, tour, arrivée…), moteur qui suit la vitesse moyenne des vues, `playMusic(thème)` (petite boucle par circuit + salon), `setVolumes` |
 | `reglages.json` | Réglages de départ de l'écran (tours, vitesse 50/100/150cc, objets, mode enfant, fantôme, volumes) ; ensuite modifiés dans ⚙️ et gardés en IndexedDB (`settings.host`) |
-| `src/osm/picker.js` | **« Ma ville »** sur l'écran : carte Leaflet (chargée à la demande, `vendor/leaflet/`), recherche d'adresse (Nominatim), 📍 autour de moi, 3 à 8 points touchés → boucle recalculée à chaque point, longueur affichée (0,5–3,5 km), nom, « Créer le circuit » |
-| `src/osm/overpass.js` | Requête Overpass (routes praticables, bâtiments, arbres) sur la zone des points + marge 400 m ; 3 serveurs de secours, délai 30 s, cache mémoire ; `searchPlace()` |
-| `src/osm/graph.js` | Graphe des rues, nœud le plus proche, **A\*** ; rue déjà prise ×6 (évite les allers-retours) ; `routeLoop()` relie les points et ferme la boucle |
-| `src/osm/toTrack.js` | Boucle → lissage de Chaikin (angles des carrefours arrondis) → points tous les 16 m → définition de circuit (`osm: true`, largeur 14 m, thème `ville`) + bâtiments à < 90 m mais jamais sur la piste (hauteur OSM ou étages × 3 m) + arbres |
+| `src/osm/picker.js` | **« Ma ville »** sur l'écran : carte Leaflet (chargée à la demande), recherche (Nominatim), 📍 autour de moi. **On touche UN point → 3 circuits proposés** (Rouge/Bleu/Vert, longueur Court/Moyen/Long, 🔄 autres) ; ou **✏️ Dessiner** au doigt (aimanté aux rues, points rouges là où ça passe trop près). Les rues sont chargées une fois (rayon 1,3 km) ; les bâtiments seulement à la création, autour du circuit choisi |
+| `src/osm/overpass.js` | `fetchRoads(bbox)` (rues seules, léger) puis `fetchDecor(bbox)` (bâtiments, arbres) ; pas de `service` (parkings, allées) ; 3 serveurs de secours, délai 30 s, cache mémoire ; `searchPlace()` |
+| `src/osm/generate.js` | **Contrôle qualité** `checkLoop` : refuse aller-retour, boucle qui repasse à < 30 m d'elle-même (sinon le jeu confond deux morceaux de piste → murs bizarres, tours faux), trop court/long, trop de demi-tours. `proposeLoops` (400 essais de boucles à 3-5 étapes sur un cercle passant par le point, garde les 3 meilleures bien différentes), `snapDrawing` + `removeSpurs` (dessin → rues, sans zigzags) |
+| `src/osm/graph.js` | Graphe des rues, nœud le plus proche (index spatial), **A\*** avec pénalité réglable pour les rues déjà prises |
+| `src/osm/toTrack.js` | Boucle → lissage de Chaikin, **départ placé sur la portion la plus droite** (angles des carrefours arrondis) → points tous les 16 m → définition de circuit (`osm: true`, largeur 14 m, thème `ville`) + bâtiments à < 90 m mais jamais sur la piste (hauteur OSM ou étages × 3 m) + arbres |
 | `src/osm/geo.js` | Projection lat/lon ↔ mètres autour du centre, distance |
-| `tests/fixtures/overpass-grid.json` | Faux quartier (grille de rues 9×9, bâtiments, arbres) pour tester sans Internet |
+| `tests/fixtures/overpass-grid.json`, `quartier-irregulier.json` | Faux quartiers pour tester sans Internet (grille ; rues tordues + impasses + rues parallèles à 18 m). Ne pas mettre « overpass » dans le nom d'un fichier que le test ne doit pas intercepter |
 | `src/race/ranking.js` | 4 quarts à passer dans l'ordre = 1 tour, progression continue, classement |
 | `src/render/style.js` | `toon()`, `toonColors()`, `mergeColored()` |
 | `src/ui/format.js` | Format du chrono, « 1er/2e » |
@@ -72,7 +73,7 @@ manette fermée → place gardée → rouverte = même place, paysage forcé, 0 
 `tests/v05.test.mjs` : chaque objet (turbo, banane, bouclier qui bloque, verte qui touche, étoile, éclair, pièces, rattrapage), course de 5 bots qui ramassent/utilisent, objet affiché sur le téléphone.
 `tests/v06.test.mjs` : rendu Plage/Château, Grand Prix complet (ordre, points, fin), fantôme présent après un record.
 `tests/v07.test.mjs` : objets coupés, mode enfant (finit 1 tour sans toucher la direction, reste sur la piste), 50cc < 150cc, sons sans erreur.
-`tests/v08.test.mjs` : Overpass simulé (fixture), 4 points → boucle ✅, ≤ 2 requêtes, circuit créé avec bâtiments, course de bots terminée, circuit gardé après rechargement.
+`tests/v08.test.mjs` : 1 point → 3 circuits valides, 1 seule requête rues, Court/Long, quartier irrégulier (3 circuits valides à 9 endroits/longueurs, < 4 s, bots qui finissent sur 3 d'entre eux), aller-retour refusé, dessin aimanté OK, création avec bâtiments, course, circuit gardé après rechargement.
 Perf mesurée (1 vue, 4 karts) : Prairie ~32 appels, Château ~34 appels / ~38 k triangles.
 Pièges tests : sur une page en arrière-plan, pas de rAF (`waitForFunction` avec `polling`), pas de `page.click` ; enrober les clics manette dans `setTimeout`.
 Pièges : chaque page manette doit avoir son propre localStorage (le test préfixe les clés), et l'hôte doit être au premier plan (sinon les minuteries sont ralenties).
