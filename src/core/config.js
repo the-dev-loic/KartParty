@@ -55,10 +55,10 @@ export const CONFIG = {
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
   tracks: ['prairie', 'plage', 'chateau'],
   osm: {
-    overpassUrls: ['https://overpass-api.de/api/interpreter', 'https://overpass.osm.ch/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
+    overpassUrls: ['https://overpass.osm.ch/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
     nominatimUrl: 'https://nominatim.openstreetmap.org/search',
     tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    timeoutMs: 30000,
+    timeoutMs: 15000,
     roadTypes: ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'primary_link', 'secondary_link', 'tertiary_link'], // pas de « service » (parkings, allées)
     roadRadius: 1300,         // m autour du point touché : rues chargées une seule fois
     decorMargin: 120,         // m autour du circuit choisi : bâtiments et arbres
