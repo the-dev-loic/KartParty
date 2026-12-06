@@ -52,6 +52,13 @@
 - **Aide au pilotage** : pour tous (mode enfant) ou par téléphone (⚙️ de la manette)
 - Salon réorganisé : QR + joueurs à gauche, choix de la course à droite
 
+### v0.8 — Ma ville (OpenStreetMap)
+- 🗺️ **Ma ville** sur l'écran : chercher un lieu (ou 📍 autour de moi), toucher 3 à 8 points dans des rues
+- La boucle suit les vraies rues (A*, évite de repasser au même endroit), angles arrondis, longueur affichée
+- Décor « ville » : vrais bâtiments du quartier en couleurs bonbon, arbres
+- Circuits enregistrés (IndexedDB) et rejouables sans réseau, supprimables
+- Données © contributeurs OpenStreetMap (attribution sur la carte et aux résultats)
+
 ## À faire
-1. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
+2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels et dénivelé dans « Ma ville », variante Google 3D Tiles

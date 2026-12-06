@@ -93,7 +93,7 @@ data/ tests/ docs/ CLAUDE.md
 5. ✅ **v0.5 — Objets**.
 6. ✅ **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
 7. ✅ **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte.
-8. **v0.8 — Ma ville (OpenStreetMap)** : voir §7.
+8. ✅ **v0.8 — Ma ville (OpenStreetMap)** : voir §7.
 9. Plus tard : bataille de ballons, Supabase, relais WebSocket, variante Google 3D Tiles.
 
 ## 6. Règles de travail pour Claude
@@ -110,7 +110,7 @@ data/ tests/ docs/ CLAUDE.md
 Courir sur les **vraies rues** d'un quartier, redessinées dans le style cartoon du jeu. Gratuit, léger, sans clé.
 
 ### Déroulé pour le joueur
-1. Le chef de salon choisit « Ma ville » sur son téléphone → une carte s'ouvre (**Leaflet** + tuiles OSM, avec la mention « © contributeurs OpenStreetMap »).
+1. Sur **l'écran** (seul l'hôte décide), on choisit « 🗺️ Ma ville » → une carte s'ouvre (**Leaflet** + tuiles OSM, avec la mention « © contributeurs OpenStreetMap »).
 2. Il cherche un lieu (adresse via **Nominatim**, 1 requête/s max, avec un en-tête d'identification) ou utilise « Autour de moi » (géolocalisation, seulement s'il le demande).
 3. Il touche 3 à 8 points dans des rues : le jeu calcule une **boucle de 1 à 3 km** sur les vraies routes. Il voit la longueur et peut annuler/ajouter des points.
 4. « Valider » → l'hôte génère le circuit (écran de chargement avec une petite animation), puis la course démarre normalement.
@@ -120,7 +120,7 @@ Courir sur les **vraies rues** d'un quartier, redessinées dans le style cartoon
 - **Tracé** : graphe des rues construit dans le navigateur, plus court chemin (A*) entre les points touchés, puis fermeture de la boucle. Conversion lat/lon → mètres (projection locale autour du centre). Lissage → **la même spline que les circuits normaux** : route, bords, checkpoints, chemin des bots et boîtes à objets viennent du moteur existant (`track/spline.js`). Largeur de piste fixe et confortable (ex. 14 m), quelle que soit la largeur réelle de la rue.
 - **Décor** : bâtiments extrudés à leur vraie place (hauteur = `height` ou étages × 3 m, sinon 6-12 m aléatoire), avec toits ronds/pointus, couleurs bonbon, fenêtres en texture procédurale ; parcs en herbe + arbres sucettes ; eau animée. Tout ce qui est à plus de 60 m de la piste est simplifié ou supprimé (perf avec 4 vues).
 - **Collisions** : seulement les bords de piste (les bâtiments sont du décor, jamais un piège).
-- **Fichiers** : `src/osm/picker.js` (carte sur le téléphone), `src/osm/overpass.js` (requête + cache), `src/osm/graph.js` (graphe + A*), `src/osm/toTrack.js` (boucle → spline + liste de décor), `src/track/tracks/city-osm.js` (style du décor).
+- **Fichiers** : `src/osm/picker.js` (carte sur l'écran), `src/osm/overpass.js` (requête + cache), `src/osm/graph.js` (graphe + A*), `src/osm/toTrack.js` (boucle → spline + liste de décor), `src/track/decor.js` → `ville` (style du décor).
 - **Données** : chaque quartier généré est enregistré dans IndexedDB `osmTracks` `{ id, name, center, points[], spline[], decor[], createdAt }` → rejouable sans réseau et sans redemander Overpass. Bouton « Mes circuits » dans le menu.
 - **Respect des services gratuits** : 1 seule requête Overpass par circuit (mise en cache), délai et message clair si le serveur est saturé, possibilité de changer de serveur Overpass dans `config.js`. Attribution OSM affichée sur l'écran de chargement et les résultats.
 - **Limites v0.8** : zone max 2 km × 2 km, pas de dénivelé (sol plat), ponts et tunnels ignorés.

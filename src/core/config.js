@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.7.0',
+  version: '0.8.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -53,6 +53,20 @@ export const CONFIG = {
   assist: { lookAhead: 12, gain: 2.4, blend: 0.65 }, // aide au pilotage (mode enfant / réglage manette)
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
   tracks: ['prairie', 'plage', 'chateau'],
+  osm: {
+    overpassUrls: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
+    nominatimUrl: 'https://nominatim.openstreetmap.org/search',
+    tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    timeoutMs: 30000,
+    roadTypes: ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'primary_link', 'secondary_link', 'tertiary_link'],
+    areaMargin: 400,          // m autour des points pour la requête
+    maxAreaKm: 2.5,           // côté max de la zone
+    minPoints: 3, maxPoints: 8,
+    minLength: 500, maxLength: 3500, // m
+    reusePenalty: 6,          // rue déjà prise : 6× plus chère (évite les allers-retours)
+    smoothing: 2, controlSpacing: 16, trackWidth: 14,
+    buildingClearance: 3, decorRadius: 90, maxBuildings: 600, maxTrees: 300,
+  },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

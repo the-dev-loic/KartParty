@@ -9,7 +9,8 @@ import { fmtTime, ordinal } from '../ui/format.js';
 import { BOT_NAMES } from '../race/bots.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic, setVolumes } from '../audio/sfx.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
-import { saveProfile, recordResult, getRecord, getSetting, setSetting, saveGhost, getGhost } from '../data/db.js';
+import { saveProfile, recordResult, getRecord, getSetting, setSetting, saveGhost, getGhost, saveOsmTrack, listOsmTracks, deleteOsmTrack } from '../data/db.js';
+import { createCityPicker } from '../osm/picker.js';
 
 const $ = id => document.getElementById(id);
 const room = new Room();
@@ -99,6 +100,7 @@ const keys = new Set();
 const kb = { id: 'keyboard', slot: 7, name: 'Clavier', color: '#ffffff', character: 'pingouin', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
 let kbUsed = false;
 addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || !$('cityPicker').classList.contains('hidden')) return; // on tape une adresse
   keys.add(e.key);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) { e.preventDefault(); if (!kbUsed) { kbUsed = true; playersChanged(); } }
   if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) hostAction();
@@ -212,14 +214,30 @@ function renderTracks() {
   $('tracks').classList.toggle('gp', mode === 'gp');
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
 }
-let extraTrackButtons = () => '';
+// Circuits « Ma ville » enregistrés + bouton pour en créer un
+let osmTracks = [];
+let extraTrackButtons = () => osmTracks.map(d => `<button data-track="${d.id}" class="osm ${d.id === trackId ? 'sel' : ''}"><span>🏙️</span>${esc(d.name)}<i class="del" data-del="${d.id}" title="Supprimer">✕</i></button>`).join('')
+  + '<button data-city="1" class="add"><span>🗺️</span>Ma ville</button>';
+async function refreshOsm() { osmTracks = await listOsmTracks(); renderTracks(); }
+const city = createCityPicker({
+  el: $('cityPicker'), toast,
+  onCreate: async def => { await saveOsmTrack(def); await refreshOsm(); await selectTrack(def.id, def); toast(`Circuit « ${def.name} » créé : ${(def.length / 1000).toFixed(2)} km 🏁`); },
+});
 async function selectTrack(id, source) {
   trackId = id;
   await game.loadTrack(source || id);
   game.setGhost(await getGhost(id));
   renderTracks(); showRecord();
 }
-$('tracks').addEventListener('click', e => { const b = e.target.closest('[data-track]'); if (b && game.phase === 'lobby' && mode !== 'gp') selectTrack(b.dataset.track); });
+$('tracks').addEventListener('click', async e => {
+  if (game.phase !== 'lobby') return;
+  const del = e.target.closest('[data-del]');
+  if (del) { e.stopPropagation(); if (confirm('Supprimer ce circuit ?')) { await deleteOsmTrack(del.dataset.del); if (trackId === del.dataset.del) await selectTrack('prairie'); await refreshOsm(); } return; }
+  if (e.target.closest('[data-city]')) { if (mode === 'gp') { mode = 'race'; renderTracks(); } city.open(osmTracks[0]?.center); return; }
+  const b = e.target.closest('[data-track]'); if (!b || mode === 'gp') return;
+  const osmDef = osmTracks.find(d => d.id === b.dataset.track);
+  selectTrack(b.dataset.track, osmDef);
+});
 $('modes').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]'); if (!b || game.phase !== 'lobby') return;
   mode = b.dataset.mode; if (mode === 'gp') selectTrack(CONFIG.grandPrix.tracks[0]); else renderTracks();
@@ -319,7 +337,7 @@ async function showResults() {
   }
   // Grand Prix : points
   $('gpStand').classList.toggle('hidden', !gp);
-  $('resSub').textContent = gp ? `Grand Prix · course ${gp.index + 1}/${gp.tracks.length} · ${game.def.name}` : game.def.name;
+  $('resSub').textContent = gp ? `Grand Prix · course ${gp.index + 1}/${gp.tracks.length} · ${game.def.name}` : game.def.name + (game.def.attribution ? ' · ' + game.def.attribution : '');
   if (gp) {
     list.forEach(r => {
       const e = gp.points.get(r.player.id) || { name: r.player.name, character: r.player.character, bot: !!r.player.bot, pts: 0 };
@@ -399,6 +417,7 @@ keepAwake();
 
 await loadSettings();
 await loadTrackList();
+await refreshOsm();
 game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);
 if (savedBots) { botCount = savedBots.count; botLevel = savedBots.level; }
@@ -407,4 +426,4 @@ showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, city, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests
