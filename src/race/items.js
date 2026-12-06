@@ -149,5 +149,6 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
 
   function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } for (const r of racers.values()) resetKart(r.kart); }
 
-  return { update, use, reset, resetKart, roll, hit, get things() { return things; }, boxes, data };
+  function dispose() { scene.remove(group); }
+  return { update, use, reset, resetKart, roll, hit, dispose, get things() { return things; }, boxes, data };
 }

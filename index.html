@@ -30,6 +30,11 @@
     <div id="code" title="Code du salon">····</div>
     <p id="status" class="status">Connexion au réseau…</p>
     <ul id="players"></ul>
+    <div class="modes" id="modes">
+      <button data-mode="race" class="sel">🏁 Course</button>
+      <button data-mode="gp">🏆 Grand Prix</button>
+    </div>
+    <div class="tracks" id="tracks"></div>
     <div class="bots">
       <span>🤖 Bots</span>
       <button id="botMinus" class="mini">−</button><b id="botCount">0</b><button id="botPlus" class="mini">+</button>
@@ -49,7 +54,9 @@
   <div id="count" class="hidden"></div>
   <aside id="results" class="hidden">
     <h2>Résultats 🏆</h2>
+    <p id="resSub" class="small"></p>
     <ol id="resList"></ol>
+    <div id="gpStand" class="hidden"><h3>Classement du Grand Prix</h3><ol id="gpList"></ol></div>
     <p id="resRecord" class="record"></p>
     <button id="againBtn" class="gum big">Rejouer 🔁</button>
     <p class="small">ou Entrée au clavier</p>

@@ -41,8 +41,12 @@
 - Objet affiché dans chaque vue et sur le bouton 🎁 du téléphone, vibrations, bannières (« Aïe ! », « Protégé ! »)
 - Les bots ramassent et utilisent les objets
 
+### v0.6 — Contenu
+- Circuits **Plage** 🏖️ (île, mer, palmiers, parasols) et **Château de bonbons** 🍭 (sucettes géantes, sucres d'orge, cupcakes, château)
+- Choix du circuit et du mode sur l'écran : 🏁 Course ou 🏆 **Grand Prix** (3 courses, points, podium)
+- **Fantôme** du record : kart transparent qui rejoue le meilleur temps du circuit
+
 ## À faire
-1. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
-2. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
-3. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-4. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
+2. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
+3. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

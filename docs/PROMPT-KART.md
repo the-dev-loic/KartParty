@@ -91,7 +91,7 @@ data/ tests/ docs/ CLAUDE.md
 3. ✅ **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats.
 4. ✅ **v0.4 — Le lobby** : perso/couleur, chef de salon, bots, profils IndexedDB.
 5. ✅ **v0.5 — Objets**.
-6. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
+6. ✅ **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
 7. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte.
 8. **v0.8 — Ma ville (OpenStreetMap)** : voir §7.
 9. Plus tard : bataille de ballons, Supabase, relais WebSocket, variante Google 3D Tiles.

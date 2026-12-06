@@ -124,3 +124,16 @@ body.racing #tools { opacity: .35; transform: scale(.8); transform-origin: top r
 #hud.n2 .chip.time, #hud.n4 .chip.time { z-index: 2; }
 #hud.n1 .chip.time { top: auto; bottom: 14px; }
 body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .45; transform: scale(.8); transform-origin: bottom right; }
+
+/* v0.6 : circuits, modes, Grand Prix */
+.modes, .tracks { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
+.modes button, .tracks button { font: inherit; font-weight: 800; border: 3px solid transparent; border-radius: 14px; background: #fff; padding: 5px 10px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.12); font-size: 13px; }
+.tracks button { display: flex; flex-direction: column; align-items: center; min-width: 76px; }
+.tracks button span { font-size: 22px; }
+.modes button.sel, .tracks button.sel { border-color: #ff5d73; background: #ffe8ee; }
+.tracks.gp button { opacity: .55; pointer-events: none; }
+#gpStand h3 { margin: 10px 0 4px; color: #6a4c93; }
+#gpList { text-align: left; padding: 0; list-style: none; display: grid; gap: 4px; font-weight: 800; }
+#gpList li { display: flex; gap: 10px; align-items: center; background: #f1e8ff; border-radius: 12px; padding: 4px 12px; }
+#gpList .pts { margin-left: auto; color: #6a4c93; }
+#results { max-height: 92vh; overflow: auto; }

@@ -8,7 +8,7 @@ import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
 import { BOT_NAMES } from '../race/bots.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
-import { saveProfile, recordResult, getRecord, getSetting, setSetting } from '../data/db.js';
+import { saveProfile, recordResult, getRecord, getSetting, setSetting, saveGhost, getGhost } from '../data/db.js';
 
 const $ = id => document.getElementById(id);
 const room = new Room();
@@ -157,7 +157,7 @@ function buildViews() {
   $('views').innerHTML = views.map(({ racer, rect }) => `
     <div class="view" data-id="${racer.player.id}" style="left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.w * 100}%;height:${rect.h * 100}%">
       <span class="who" style="background:${racer.player.color}">${esc(racer.player.name)}</span>
-      <span class="vlap">Tour <b class="l">1</b>/${CONFIG.race.laps}</span>
+      <span class="vlap">Tour <b class="l">1</b>/${game.laps}</span>
       <span class="vpos"><b class="p">1</b><small class="of">/1</small></span>
       <span class="vitem"><span class="ic"></span></span>
       <span class="vcoins">🪙 <b class="c">0</b></span>
@@ -166,6 +166,31 @@ function buildViews() {
     </div>`).join('');
 }
 const viewEl = id => document.querySelector(`.view[data-id="${CSS.escape(id)}"]`);
+
+// ---------- Circuits et modes ----------
+const trackDefs = {};
+let mode = 'race', trackId = 'prairie', gp = null; // gp = { index, tracks, points: Map(id → {name, character, pts}) }
+async function loadTrackList() {
+  for (const id of CONFIG.tracks) trackDefs[id] = await (await fetch(`data/tracks/${id}.json`)).json();
+  renderTracks();
+}
+function renderTracks() {
+  $('tracks').innerHTML = Object.values(trackDefs).map(d => `<button data-track="${d.id}" class="${d.id === trackId ? 'sel' : ''}"><span>${d.emoji || '🏁'}</span>${esc(d.name)}</button>`).join('') + extraTrackButtons();
+  $('tracks').classList.toggle('gp', mode === 'gp');
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
+}
+let extraTrackButtons = () => '';
+async function selectTrack(id, source) {
+  trackId = id;
+  await game.loadTrack(source || id);
+  game.setGhost(await getGhost(id));
+  renderTracks(); showRecord();
+}
+$('tracks').addEventListener('click', e => { const b = e.target.closest('[data-track]'); if (b && game.phase === 'lobby' && mode !== 'gp') selectTrack(b.dataset.track); });
+$('modes').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b || game.phase !== 'lobby') return;
+  mode = b.dataset.mode; if (mode === 'gp') selectTrack(CONFIG.grandPrix.tracks[0]); else renderTracks();
+});
 
 // ---------- Outils de l'appli ----------
 $('shareBtn').addEventListener('click', async () => {
@@ -184,9 +209,17 @@ $('reloadBtn').addEventListener('click', () => {
 
 $('startBtn').addEventListener('click', () => hostAction());
 $('againBtn').addEventListener('click', () => hostAction());
-function hostAction() {
-  if (game.phase === 'lobby') { if (game.racers.size) game.start(); }
-  else if (game.phase === 'results') game.backToLobby();
+async function hostAction() {
+  if (game.phase === 'lobby') {
+    if (!game.racers.size) return;
+    if (mode === 'gp') gp = { index: 0, tracks: CONFIG.grandPrix.tracks, points: new Map() };
+    else gp = null;
+    game.start();
+  } else if (game.phase === 'results') {
+    if (gp && gp.index < gp.tracks.length - 1) { // Grand Prix : course suivante
+      gp.index++; await selectTrack(gp.tracks[gp.index]); game.start();
+    } else { gp = null; game.backToLobby(); }
+  }
 }
 
 function onPhase(phase) {
@@ -210,7 +243,7 @@ function onEvent(ev, r) {
   if (ev === 'shock') { rumble(p, 200); viewBanner(r, '⚡ Rétréci !', 1200); }
   if (ev === 'shield') { rumble(p, 80); viewBanner(r, '🛡️ Protégé !', 900); }
   if (ev === 'use' && arguments[2] === 'etoile') viewBanner(r, '⭐ Invincible !', 1200);
-  if (ev === 'lap') { rumble(p, 120); viewBanner(r, r.lap.lap === CONFIG.race.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
+  if (ev === 'lap') { rumble(p, 120); viewBanner(r, r.lap.lap === game.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
   if (ev === 'finish') { rumble(p, 300); viewBanner(r, `${ordinal(r.position)} ! 🎉`, 3000); }
 }
 const lastRumble = new Map();
@@ -239,6 +272,25 @@ async function showResults() {
     token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
     time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || r.player === kb,
   })));
+  // Fantôme : on garde le parcours du nouveau record
+  if (out.newRecord) {
+    const holder = list.find(r => r.player.name === out.newRecord.name && !r.player.bot);
+    if (holder?.trace?.length) { const g = { name: holder.player.name, character: holder.player.character, time: out.newRecord.time, frames: holder.trace }; saveGhost(game.def.id, g); game.setGhost(g); }
+  }
+  // Grand Prix : points
+  $('gpStand').classList.toggle('hidden', !gp);
+  $('resSub').textContent = gp ? `Grand Prix · course ${gp.index + 1}/${gp.tracks.length} · ${game.def.name}` : game.def.name;
+  if (gp) {
+    list.forEach(r => {
+      const e = gp.points.get(r.player.id) || { name: r.player.name, character: r.player.character, bot: !!r.player.bot, pts: 0 };
+      e.pts += CONFIG.grandPrix.points[r.position - 1] || 0; e.name = r.player.name; gp.points.set(r.player.id, e);
+    });
+    const stand = [...gp.points.values()].sort((a, b) => b.pts - a.pts);
+    const last = gp.index === gp.tracks.length - 1;
+    $('gpList').innerHTML = stand.map((e, i) => `<li>${last && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1 + '.'} <span class="emo">${emoji(e.character)}</span>${esc(e.name)}${e.bot ? ' 🤖' : ''}<span class="pts">${e.pts} pts</span></li>`).join('');
+    $('againBtn').textContent = last ? 'Terminer 🏆' : 'Course suivante ▶';
+    if (last) $('resSub').textContent = `🏆 ${stand[0].name} gagne le Grand Prix !`;
+  } else $('againBtn').textContent = 'Rejouer 🔁';
   const msgs = [];
   if (out.newRecord) msgs.push(`🏆 Nouveau record du circuit : ${esc(out.newRecord.name)} en ${fmtTime(out.newRecord.time)} !`);
   if (out.newBestLap) msgs.push(`⚡ Meilleur tour : ${esc(out.newBestLap.name)} en ${fmtTime(out.newBestLap.bestLap)}`);
@@ -282,7 +334,7 @@ setInterval(() => {
     host.send(p.connId, {
       t: MSG.STATE, phase: game.phase, leader: room.leader === p, players: game.racers.size,
       character: p.character, item: r?.kart?.item || null, rolling: (r?.kart?.rolling || 0) > 0, coins: r?.kart?.coins || 0,
-      pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: CONFIG.race.laps, finished: !!r?.lap?.finished,
+      pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: game.laps, finished: !!r?.lap?.finished,
     });
     const el = document.querySelector(`[data-rtt="${p.id}"]`);
     if (el && p.rtt != null) el.textContent = p.rtt + ' ms';
@@ -304,6 +356,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('pointerdown', keepAwake, { once: true });
 keepAwake();
 
+await loadTrackList();
+game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);
 if (savedBots) { botCount = savedBots.count; botLevel = savedBots.level; }
 playersChanged();
@@ -311,4 +365,4 @@ showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, playersChanged, get code() { return code; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests

@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.5.0',
+  version: '0.6.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -48,6 +48,9 @@ export const CONFIG = {
     shockTime: 3.5, shockMul: 0.6, coinsPerItem: 3, maxCoins: 10, coinSpeedBonus: 0.015, coinsLostOnHit: 2,
     botUseDelay: [1.2, 4],
   },
+  ghost: { hz: 10 },
+  grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
+  tracks: ['prairie', 'plage', 'chateau'],
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

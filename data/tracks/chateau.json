@@ -1,0 +1,14 @@
+{
+  "id": "chateau",
+  "name": "Château de bonbons",
+  "emoji": "🍭",
+  "laps": 3,
+  "width": 15,
+  "seed": 11,
+  "points": [
+    [0, 0], [0, -45], [20, -85], [65, -100], [110, -85], [130, -45],
+    [118, -10], [140, 25], [130, 70], [95, 95], [55, 85], [40, 55],
+    [15, 70], [-20, 75], [-35, 40], [-15, 25]
+  ],
+  "theme": { "sky": "#ffd6ec", "grass": "#ffb3d1", "road": "#8e6fb3", "curbA": "#ffffff", "curbB": "#ff5d73", "decor": "bonbons", "decorCount": 130 }
+}

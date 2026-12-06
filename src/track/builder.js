@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
 import { toon, toonColors, mergeColored } from '../render/style.js';
+import { DECORS } from './decor.js';
 
 function ribbon(sp, inner, outer, y, colorFn) {
   const N = sp.N, pos = [], col = [], idx = [];
@@ -36,6 +37,13 @@ export function buildTrack(sp, def) {
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + pad * 2, maxZ - minZ + pad * 2), toon(T.grass));
   grass.rotation.x = -Math.PI / 2; grass.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
   group.add(grass);
+  // Mer autour de l'île (thème plage) : grand plan bleu un peu plus bas, le sable s'arrête plus tôt
+  if (T.water) {
+    grass.geometry.dispose(); grass.geometry = new THREE.PlaneGeometry(maxX - minX + 110, maxZ - minZ + 110);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), toon(T.water));
+    sea.rotation.x = -Math.PI / 2; sea.position.set((minX + maxX) / 2, -0.15, (minZ + maxZ) / 2);
+    group.add(sea);
+  }
 
   const vc = toonColors();
   const flat = toonColors(); flat.side = THREE.DoubleSide; // rubans : visibles quel que soit le sens de la piste
@@ -64,22 +72,18 @@ export function buildTrack(sp, def) {
   const banner = new THREE.BoxGeometry(sp.width + 5, 1.6, 0.6); banner.translate(0, 7, 0); banner.rotateY(ang); banner.translate(p0[0], 0, p0[1]);
   parts.push({ geometry: banner, color: '#ff5d73' });
 
-  // Arbres sucettes et buissons autour (jamais sur la piste)
-  const rng = mulberry(42);
-  const trunk = new THREE.CylinderGeometry(0.35, 0.45, 3, 5), top = new THREE.IcosahedronGeometry(2.2, 1), bush = new THREE.IcosahedronGeometry(1.2, 0);
-  const tops = ['#ff8fab', '#7bd389', '#ffd23f', '#b388ff', '#4cc9f0'];
-  let placed = 0, tries = 0;
-  while (placed < C.trees && tries++ < C.trees * 20) {
-    const x = minX - 40 + rng() * (maxX - minX + 80), z = minZ - 40 + rng() * (maxZ - minZ + 80);
-    const loc = sp.locate(x, z);
-    if (loc.dist < W + C.treeMinDist || loc.dist > W + C.treeMaxDist) continue;
-    const s = 0.8 + rng() * 0.6;
-    if (rng() < 0.7) {
-      parts.push({ geometry: trunk.clone().scale(s, s, s).translate(x, 1.5 * s, z), color: '#a0704d' });
-      parts.push({ geometry: top.clone().scale(s, s, s).translate(x, 4 * s, z), color: tops[Math.floor(rng() * tops.length)] });
-    } else parts.push({ geometry: bush.clone().scale(s, s * 0.8, s).translate(x, 0.8 * s, z), color: '#5fbf77' });
-    placed++;
-  }
+  // Décor du thème (jamais sur la piste)
+  const rng = mulberry(def.seed || 42);
+  const bounds = { minX, maxX, minZ, maxZ };
+  const place = (minD, maxD) => {
+    for (let t = 0; t < 25; t++) {
+      const x = minX - maxD + rng() * (maxX - minX + 2 * maxD), z = minZ - maxD + rng() * (maxZ - minZ + 2 * maxD);
+      const d = sp.locate(x, z).dist - W;
+      if (d >= minD && d <= maxD) return { x, z };
+    }
+    return null;
+  };
+  (DECORS[T.decor || 'prairie'] || DECORS.prairie)({ sp, def, rng, parts, place, bounds, count: T.decorCount || C.trees });
   group.add(new THREE.Mesh(mergeColored(parts), vc));
   return group;
 }

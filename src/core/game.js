@@ -12,25 +12,40 @@ import { createItems } from '../race/items.js';
 const STEP = 1 / 60;
 
 export async function createGame(canvas, { onPhase, onEvent } = {}) {
-  const def = await (await fetch('data/tracks/prairie.json')).json();
-  const sp = buildSpline(def);
+  let def = null, sp = null, items = null, trackGroup = null;
   const characters = await (await fetch('data/characters.json')).json();
   const charOf = id => characters.find(c => c.id === id) || null;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(def.theme.sky);
-  scene.fog = new THREE.Fog(def.theme.sky, 90, 260);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9ad08a, 1.4));
+  scene.background = new THREE.Color(0xbfe9ff);
+  scene.fog = new THREE.Fog(0xbfe9ff, 90, 260);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x9ad08a, 1.4); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(30, 60, 20); scene.add(sun);
-  scene.add(buildTrack(sp, def));
   const itemData = await (await fetch('data/items.json')).json();
-  const items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
+
+  // Charge un circuit (fichier de data/tracks ou définition déjà construite, ex. « Ma ville »).
+  async function loadTrack(source) {
+    const d = typeof source === 'string' ? await (await fetch(`data/tracks/${source}.json`)).json() : source;
+    setGhost(null);
+    if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
+    items?.dispose();
+    def = d; sp = buildSpline(def);
+    scene.background.set(def.theme.sky); scene.fog.color.set(def.theme.sky);
+    hemi.groundColor.set(def.theme.grass);
+    trackGroup = buildTrack(sp, def); scene.add(trackGroup);
+    items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
+    for (const r of racers.values()) placeOnGrid(r);
+    if (phase !== 'lobby') setPhase('lobby');
+    return def;
+  }
 
   const overview = new THREE.PerspectiveCamera(50, 1, 0.1, 600); // quand aucune vue joueur
   const racers = new Map(); // id -> { player, kart, mesh, lap, position, cam }
   let viewIds = [];          // karts qui ont une vue, dans l'ordre (max 4)
-  let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0;
+  let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0, laps = CONFIG.race.laps;
+  let ghost = null; // { frames, mesh }
+  await loadTrack('prairie');
 
   function setPhase(p) { phase = p; phaseTime = 0; onPhase?.(p); }
 
@@ -47,7 +62,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const g = gridPosition(r.player.slot);
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
-    items.resetKart(r.kart); r.prevUse = 0; r.botUseAt = 0;
+    items.resetKart(r.kart); r.prevUse = 0; r.botUseAt = 0; r.trace = [];
     r.cam.snap = true;
     updateKartMesh(r.mesh, r.kart, 0);
   }
@@ -97,8 +112,9 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
         r.prevUse = input.i;
       }
       if (r.kart.hitWall && Math.abs(r.kart.speed) > 8) onEvent?.('wall', r);
+      if (racing && !r.player.bot && !r.lap.finished && raceTime >= (r.trace.length) / CONFIG.ghost.hz) r.trace.push([+r.kart.x.toFixed(2), +r.kart.z.toFixed(2), +r.kart.heading.toFixed(3)]);
       if (racing) {
-        const ev = updateLap(r.lap, r.kart, sp, raceTime, CONFIG.race.laps);
+        const ev = updateLap(r.lap, r.kart, sp, raceTime, laps);
         if (ev) onEvent?.(ev, r);
         if (ev === 'finish' && !firstFinish) firstFinish = raceTime;
       }
@@ -191,10 +207,31 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     }
   }
 
+  // Fantôme : kart transparent qui rejoue le record.
+  function setGhost(g) {
+    if (ghost) { scene.remove(ghost.mesh); ghost = null; }
+    if (!g || !g.frames?.length) return;
+    const mesh = makeKartMesh('#ffffff', charOf(g.character));
+    mesh.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } });
+    mesh.visible = false; scene.add(mesh);
+    ghost = { frames: g.frames, mesh, name: g.name };
+  }
+  function updateGhost() {
+    if (!ghost) return;
+    const f = ghost.frames, t = raceTime * CONFIG.ghost.hz, i = Math.floor(t);
+    ghost.mesh.visible = (phase === 'race' || phase === 'countdown') && i < f.length - 1;
+    if (!ghost.mesh.visible) return;
+    const a = f[Math.max(0, i)], b = f[Math.min(f.length - 1, i + 1)], u = t - i;
+    let dh = b[2] - a[2]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+    ghost.mesh.position.set(a[0] + (b[0] - a[0]) * u, 0, a[1] + (b[1] - a[1]) * u);
+    ghost.mesh.rotation.y = a[2] + dh * u;
+  }
+
   function frame(dt) {
     acc += Math.min(dt, 0.1);
     while (acc >= STEP) { simulate(STEP); acc -= STEP; }
     for (const r of racers.values()) updateKartMesh(r.mesh, r.kart, dt);
+    updateGhost();
     render(dt);
   }
 
@@ -210,6 +247,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       viewIds = next; resize();
     },
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
-    track: sp, def, renderer, characters, items,
+    setGhost, get hasGhost() { return !!ghost; },
+    setLaps(n) { laps = n; }, get laps() { return laps; },
+    loadTrack, get track() { return sp; }, get def() { return def; }, renderer, characters, get items() { return items; }, scene,
   };
 }

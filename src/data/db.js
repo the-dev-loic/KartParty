@@ -1,7 +1,7 @@
 // Seule porte vers les données de l'hôte (IndexedDB). Si IndexedDB est indisponible
 // (navigation privée…), tout continue en mémoire.
-const NAME = 'kartparty', VERSION = 1;
-const STORES = { profiles: 'id', records: 'id', history: 'id', settings: 'key' };
+const NAME = 'kartparty', VERSION = 3;
+const STORES = { profiles: 'id', records: 'id', history: 'id', settings: 'key', ghosts: 'id', osmTracks: 'id' };
 let dbp = null;
 const mem = Object.fromEntries(Object.keys(STORES).map(k => [k, new Map()]));
 
@@ -64,3 +64,7 @@ export async function recordResult(trackId, results) {
 export const getRecord = trackId => db.get('records', trackId);
 export async function getSetting(k, def) { const v = await db.get('settings', k); return v ? v.value : def; }
 export const setSetting = (k, value) => db.put('settings', { key: k, value });
+
+// ---------- Fantôme du record (positions 10 fois par seconde) ----------
+export const saveGhost = (trackId, g) => db.put('ghosts', { id: trackId, ...g, date: new Date().toISOString() });
+export const getGhost = trackId => db.get('ghosts', trackId);
