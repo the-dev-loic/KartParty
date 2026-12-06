@@ -1,0 +1,56 @@
+# Kart Party — course de karts, l'écran = hôte, les téléphones = manettes
+
+**À lire en premier. Ne relire que les fichiers concernés par la tâche.**
+Cahier des charges complet : `docs/PROMPT-KART.md`. Feuille de route : `docs/ROADMAP.md`.
+
+- Code : https://github.com/the-dev-loic/KartParty (branche `main`)
+- En ligne : https://the-dev-loic.github.io/KartParty/ (écran) et `/pad.html` (manette). Publié par `.github/workflows/pages.yml` à chaque push.
+
+## Principe
+- `index.html` = **hôte** (PC, TV, tablette). Tout le calcul du jeu tourne ici.
+- `pad.html?room=ABCD` = **manette** sur téléphone (QR code affiché sur l'hôte). Envoie ses commandes à 60 Hz, reçoit un état à 10 Hz.
+- Réseau **WebRTC pair-à-pair via PeerJS** (serveur de signalisation public `0.peerjs.com`). ID de l'hôte = `CONFIG.net.peerPrefix + code`.
+- Style **enfantin / dessin animé** (comme Envol), personnages originaux uniquement.
+
+## Stack (aucune étape de build)
+HTML + JS modules natifs + Three.js (`vendor/three.module.min.js`, importmap `"three"`) + `vendor/peerjs.min.js` (global `Peer`) + `vendor/qrcode.mjs`.
+`package.json` ne sert qu'aux tests. HTTPS obligatoire sur téléphone (GitHub Pages).
+Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte marche ; un vrai téléphone doit passer par l'URL GitHub Pages).
+
+## Carte des fichiers
+| Fichier | Rôle |
+|---|---|
+| `src/core/config.js` | **Tous les réglages** (réseau, couleurs, manette, cube de test) |
+| `src/net/protocol.js` | Types de messages + `sanitize()` (validation de tout ce qui arrive) |
+| `src/net/transport.js` | **Seule porte réseau** : `createHost(code, handlers)` / `createPad(code, handlers)`. Changer de techno = ne toucher que ce fichier |
+| `src/net/room.js` | Salon : code, joueurs, places, **reconnexion par jeton** (place gardée), chef = 1er connecté |
+| `src/host/main.js` | Hôte : QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches) |
+| `src/host/scene.js` | v0.1 : arène + 1 cube par joueur (remplacée en v0.2) |
+| `src/pad/main.js` | Manette : écran Rejoindre, boutons multi-touch, envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
+| `src/pad/orientation.js` | Paysage forcé (rotation de `#app` si portrait). Tout l'UI de la manette vit dans `#app` |
+| `src/pad/tilt.js` | Volant par inclinaison (gravité `devicemotion`, côté mesuré à la calibration) |
+| `styles/host.css`, `styles/pad.css` | Styles « gommes » |
+| `tests/v01.test.mjs` + `tests/mock-peer.js` | Test headless avec un **faux PeerJS** (BroadcastChannel) |
+
+## Protocole (v1)
+```
+pad→host join{v,token,name,color} · in{s,g,b,d,i,seq} · menu{action} · ping{ts} · rtt{ms}
+host→pad welcome{playerId,token,slot,color,name,reconnected} · full · pong{ts} · state{phase,leader,players,...} · rumble{ms}
+```
+Jeton `kp.token` en localStorage du téléphone → même place après veille/rechargement.
+Autres clés téléphone : `kp.name`, `kp.color`, `kp.room`, `kp.control` (`buttons`|`tilt`).
+
+## Tests
+`npm i && npm test` (Chrome dans `/usr/bin/google-chrome`). Vérifie : 4 manettes connectées, commande gaz reçue, ping affiché,
+manette fermée → place gardée → rouverte = même place, paysage forcé, 0 erreur JS.
+Pièges : chaque page manette doit avoir son propre localStorage (le test préfixe les clés), et l'hôte doit être au premier plan (sinon les minuteries sont ralenties).
+
+## Conventions
+- Toute valeur réglable dans `config.js`. Axe d'avance : -Z.
+- Après une modif : mettre à jour cette carte et `docs/ROADMAP.md`.
+- `window.__kp` exposé sur l'hôte pour le debug.
+
+## Pièges iOS
+- Permission des mouvements à demander **dans un tap** (bouton Rejoindre ou bouton Inclinaison), redemandée à chaque lancement.
+- Pas de verrouillage d'orientation → rotation CSS. Pas de `navigator.vibrate` sur iOS (retour visuel seulement).
+- Wake Lock dispo depuis iOS 16.4 ; à redemander au retour de veille (fait dans `visibilitychange`).

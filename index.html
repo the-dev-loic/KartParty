@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kart Party — écran</title>
+  <link rel="stylesheet" href="styles/host.css">
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <aside id="lobby">
+    <h1>Kart <span>Party</span></h1>
+    <div id="qr" aria-label="QR code pour rejoindre"></div>
+    <p class="hint">Scanne avec ton téléphone<br>ou va sur <b id="url"></b></p>
+    <div id="code" title="Code du salon">····</div>
+    <p id="status" class="status">Connexion au réseau…</p>
+    <ul id="players"></ul>
+    <p class="small">Test sans téléphone : flèches du clavier · <span id="version"></span></p>
+  </aside>
+  <script type="module" src="src/host/main.js"></script>
+</body>
+</html>
