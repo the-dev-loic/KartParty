@@ -7,6 +7,7 @@ import { buildTrack } from '../track/builder.js';
 import { createKart, stepKart, makeKartMesh, updateKartMesh } from '../race/kart.js';
 import { createLapState, updateLap, rank } from '../race/ranking.js';
 import { createBrain, botInput } from '../race/bots.js';
+import { createItems } from '../race/items.js';
 
 const STEP = 1 / 60;
 
@@ -23,6 +24,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9ad08a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(30, 60, 20); scene.add(sun);
   scene.add(buildTrack(sp, def));
+  const itemData = await (await fetch('data/items.json')).json();
+  const items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
 
   const overview = new THREE.PerspectiveCamera(50, 1, 0.1, 600); // quand aucune vue joueur
   const racers = new Map(); // id -> { player, kart, mesh, lap, position, cam }
@@ -44,6 +47,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const g = gridPosition(r.player.slot);
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
+    items.resetKart(r.kart); r.prevUse = 0; r.botUseAt = 0;
     r.cam.snap = true;
     updateKartMesh(r.mesh, r.kart, 0);
   }
@@ -70,10 +74,11 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   function start() {
     if (phase !== 'lobby' && phase !== 'results') return;
     for (const r of racers.values()) placeOnGrid(r);
+    items.reset(racers);
     raceTime = 0; firstFinish = 0;
     setPhase('countdown');
   }
-  function backToLobby() { for (const r of racers.values()) placeOnGrid(r); setPhase('lobby'); }
+  function backToLobby() { for (const r of racers.values()) placeOnGrid(r); items.reset(racers); setPhase('lobby'); }
 
   // ---------- Simulation ----------
   function simulate(dt) {
@@ -85,6 +90,12 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       const done = r.lap.finished && phase !== 'lobby';
       const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.brain ? (phase === 'lobby' ? { s: 0, g: 0, b: 0, d: 0 } : botInput(r.brain, r.kart, sp, dt)) : r.player.input;
       stepKart(r.kart, input, dt, sp, phase === 'countdown');
+      // 🎁 : utiliser l'objet (appui, pas maintien)
+      if (racing && !done) {
+        const press = r.brain ? botWantsItem(r, dt) : (input.i && !r.prevUse);
+        if (press) items.use(r, racers);
+        r.prevUse = input.i;
+      }
       if (r.kart.hitWall && Math.abs(r.kart.speed) > 8) onEvent?.('wall', r);
       if (racing) {
         const ev = updateLap(r.lap, r.kart, sp, raceTime, CONFIG.race.laps);
@@ -93,10 +104,21 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       }
     }
     bumpKarts();
+    items.update(dt, racers, racing);
     if (racing) {
       const all = rank([...racers.values()]);
       if (all.length && (all.every(r => r.lap.finished) || (firstFinish && raceTime - firstFinish > CONFIG.race.endAfterFirstSec))) setPhase('results');
     }
+  }
+
+  // Les bots gardent leur objet un petit moment puis s'en servent.
+  function botWantsItem(r, dt) {
+    const k = r.kart;
+    if (!k.item || k.rolling > 0) { r.botUseAt = 0; return false; }
+    if (!r.botUseAt) { const [a, b] = CONFIG.items.botUseDelay; r.botUseAt = raceTime + a + Math.random() * (b - a); }
+    if (raceTime < r.botUseAt) return false;
+    if (k.item === 'rouge' && r.position === 1) return false; // personne devant
+    r.botUseAt = 0; return true;
   }
 
   // Chocs entre karts : on les écarte et on échange un peu de vitesse.
@@ -188,6 +210,6 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       viewIds = next; resize();
     },
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
-    track: sp, def, renderer, characters,
+    track: sp, def, renderer, characters, items,
   };
 }

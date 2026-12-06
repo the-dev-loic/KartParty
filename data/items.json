@@ -1,0 +1,18 @@
+{
+  "items": {
+    "turbo":   { "emoji": "🍄", "name": "Champignon turbo" },
+    "banane":  { "emoji": "🍌", "name": "Banane" },
+    "verte":   { "emoji": "🟢", "name": "Carapace verte" },
+    "rouge":   { "emoji": "🔴", "name": "Carapace rouge" },
+    "eclair":  { "emoji": "⚡", "name": "Éclair" },
+    "etoile":  { "emoji": "⭐", "name": "Étoile" },
+    "bouclier":{ "emoji": "🛡️", "name": "Bouclier" },
+    "pieces":  { "emoji": "🪙", "name": "Pièces" }
+  },
+  "_comment": "Chances selon la place : 'premier' = en tête, 'milieu', 'dernier' = derniers tiers. Plus on est loin, meilleurs sont les objets (rattrapage).",
+  "odds": {
+    "premier": { "banane": 30, "verte": 25, "pieces": 25, "bouclier": 15, "turbo": 5 },
+    "milieu":  { "banane": 15, "verte": 20, "rouge": 20, "turbo": 20, "pieces": 10, "bouclier": 10, "etoile": 5 },
+    "dernier": { "turbo": 25, "rouge": 25, "etoile": 18, "eclair": 12, "verte": 10, "bouclier": 10 }
+  }
+}

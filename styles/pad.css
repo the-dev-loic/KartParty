@@ -73,3 +73,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fffaf2; fon
 .wheel-ring.small { width: 90px; height: 90px; border-width: 11px; }
 .toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: #2b2d42; color: #fff; padding: 8px 16px; border-radius: 14px; font-weight: 700; z-index: 20; max-width: 90%; text-align: center; }
 #settings { z-index: 15; }
+
+.pad-btn.item.has { animation: glow 0.8s ease-in-out infinite alternate; }
+@keyframes glow { from { filter: brightness(1); } to { filter: brightness(1.25) drop-shadow(0 0 10px #ffd23f); } }
+.coins { font-weight: 800; }

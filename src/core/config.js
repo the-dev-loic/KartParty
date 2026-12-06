@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.4.0',
+  version: '0.5.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -40,6 +40,13 @@ export const CONFIG = {
       { name: 'Moyen',     lookAhead: 10, steerGain: 2.6, wander: 0.4, throttle: 0.93, brakeBend: 0.14, cornerSpeed: 0.70, drift: false },
       { name: 'Difficile', lookAhead: 11, steerGain: 3.0, wander: 0.2, throttle: 1.00, brakeBend: 0.20, cornerSpeed: 0.85, drift: true },
     ],
+  },
+  items: {
+    boxRows: [0.18, 0.47, 0.76], boxesPerRow: 4, boxRespawn: 3, pickRadius: 2.2, rollTime: 1.2,
+    life: { banane: 90, verte: 7, rouge: 9 }, shellSpeed: 42, redSpeed: 40, hitRadius: 1.7,
+    spinTime: 1.1, turboTime: 1.3, turboMul: 1.45, starTime: 7, starMul: 1.15, shieldTime: 12,
+    shockTime: 3.5, shockMul: 0.6, coinsPerItem: 3, maxCoins: 10, coinSpeedBonus: 0.015, coinsLostOnHit: 2,
+    botUseDelay: [1.2, 4],
   },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },

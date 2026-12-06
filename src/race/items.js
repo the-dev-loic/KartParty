@@ -1,0 +1,153 @@
+// Objets : boîtes ❓ sur la piste, tirage selon la place, effets et projectiles.
+// Tout tourne sur l'hôte. Chaque kart a : item, rolling, spin, star, shield, shock, coins.
+import * as THREE from 'three';
+import { CONFIG } from '../core/config.js';
+import { toon } from '../render/style.js';
+
+export function createItems(scene, sp, data, { onEvent } = {}) {
+  const I = CONFIG.items;
+  const group = new THREE.Group(); scene.add(group);
+
+  // ---------- Boîtes ----------
+  const boxGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+  const boxMats = ['#ff5d73', '#ffd23f', '#4cc9f0', '#7bd389', '#b388ff'].map(c => toon(c, { transparent: true, opacity: 0.9 }));
+  const qTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 32, 36); return new THREE.CanvasTexture(c); })();
+  const qMat = new THREE.MeshBasicMaterial({ map: qTex, transparent: true, depthWrite: false });
+  const boxes = [];
+  for (const f of I.boxRows) {
+    const i = Math.floor(f * sp.N), p = sp.pts[i], t = sp.tan[i], nx = -t[1], nz = t[0];
+    for (let k = 0; k < I.boxesPerRow; k++) {
+      const off = (k - (I.boxesPerRow - 1) / 2) * (sp.width - 3) / (I.boxesPerRow - 1);
+      const m = new THREE.Mesh(boxGeo, boxMats[k % boxMats.length]);
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), qMat); q.position.z = 0.76; m.add(q);
+      const q2 = q.clone(); q2.rotation.y = Math.PI; q2.position.z = -0.76; m.add(q2);
+      m.position.set(p[0] + nx * off, 1.2, p[1] + nz * off);
+      group.add(m);
+      boxes.push({ mesh: m, x: m.position.x, z: m.position.z, respawn: 0 });
+    }
+  }
+
+  // ---------- Projectiles / objets posés ----------
+  const things = []; // { kind, x, z, vx, vz, mesh, life, owner, target, idx }
+  const bananaGeo = new THREE.CapsuleGeometry(0.35, 0.8, 4, 8); bananaGeo.rotateZ(Math.PI / 2.6);
+  const shellGeo = new THREE.SphereGeometry(0.7, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const mats = { banane: toon('#ffd23f'), verte: toon('#7bd389'), rouge: toon('#ff5d73') };
+  function spawn(kind, x, z, extra = {}) {
+    const mesh = new THREE.Mesh(kind === 'banane' ? bananaGeo : shellGeo, mats[kind]);
+    mesh.position.set(x, kind === 'banane' ? 0.5 : 0.2, z);
+    group.add(mesh);
+    const th = { kind, x, z, vx: 0, vz: 0, mesh, life: I.life[kind], idx: sp.locate(x, z).i, ...extra };
+    things.push(th); return th;
+  }
+  function remove(th) { group.remove(th.mesh); things.splice(things.indexOf(th), 1); }
+
+  // ---------- Tirage ----------
+  function roll(position, count) {
+    const third = count <= 1 ? 'premier' : position === 1 ? 'premier' : position / count > 0.66 ? 'dernier' : 'milieu';
+    const odds = data.odds[third];
+    let total = 0; for (const v of Object.values(odds)) total += v;
+    let x = Math.random() * total;
+    for (const [k, v] of Object.entries(odds)) { x -= v; if (x <= 0) return k; }
+    return Object.keys(odds)[0];
+  }
+
+  function resetKart(k) { Object.assign(k, { item: null, rolling: 0, spin: 0, spinAngle: 0, star: 0, shield: 0, shock: 0, coins: 0, topMul: 1, itemCooldown: 0 }); }
+
+  // Un kart se fait toucher : bouclier et étoile protègent.
+  function hit(r, by) {
+    const k = r.kart;
+    if (k.star > 0) return false;
+    if (k.shield > 0) { k.shield = 0; onEvent?.('shield', r); return true; }
+    k.spin = I.spinTime; k.boost = 0; k.drift = 0; k.driftCharge = 0;
+    k.coins = Math.max(0, k.coins - I.coinsLostOnHit);
+    onEvent?.('hit', r, by);
+    return true;
+  }
+
+  // ---------- Utiliser l'objet tenu ----------
+  function use(r, racers) {
+    const k = r.kart;
+    if (!k.item || k.rolling > 0 || k.spin > 0) return false;
+    const it = k.item; k.item = null;
+    const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
+    switch (it) {
+      case 'turbo': k.boost = I.turboTime; k.boostMul = I.turboMul; break;
+      case 'banane': spawn('banane', k.x - fx * 2.8, k.z - fz * 2.8, { owner: r, arm: 0.4 }); break;
+      case 'verte': { const th = spawn('verte', k.x + fx * 2.6, k.z + fz * 2.6, { owner: r, arm: 0.25 }); th.vx = fx * I.shellSpeed; th.vz = fz * I.shellSpeed; break; }
+      case 'rouge': {
+        const ahead = [...racers.values()].filter(o => o !== r && o.position === r.position - 1)[0];
+        const th = spawn('rouge', k.x + fx * 2.6, k.z + fz * 2.6, { owner: r, target: ahead || null, arm: 0.25 });
+        th.vx = fx * I.redSpeed; th.vz = fz * I.redSpeed; break;
+      }
+      case 'eclair': for (const o of racers.values()) if (o !== r && o.kart.star <= 0) { if (o.kart.shield > 0) { o.kart.shield = 0; onEvent?.('shield', o); } else { o.kart.shock = I.shockTime; o.kart.spin = Math.max(o.kart.spin, 0.5); onEvent?.('shock', o, r); } } break;
+      case 'etoile': k.star = I.starTime; k.spin = 0; break;
+      case 'bouclier': k.shield = I.shieldTime; break;
+      case 'pieces': k.coins = Math.min(I.maxCoins, k.coins + I.coinsPerItem); break;
+    }
+    onEvent?.('use', r, it);
+    return true;
+  }
+
+  // ---------- Pas de simulation ----------
+  function update(dt, racers, racing) {
+    const list = [...racers.values()];
+    // boîtes
+    for (const b of boxes) {
+      if (b.respawn > 0) { b.respawn -= dt; b.mesh.visible = b.respawn <= 0; continue; }
+      b.mesh.rotation.y += dt * 1.8; b.mesh.rotation.x = Math.sin(b.mesh.rotation.y) * 0.3;
+      if (!racing) continue;
+      for (const r of list) {
+        const k = r.kart;
+        if ((k.x - b.x) ** 2 + (k.z - b.z) ** 2 > I.pickRadius ** 2) continue;
+        b.respawn = I.boxRespawn; b.mesh.visible = false;
+        if (!k.item && k.rolling <= 0) { k.rolling = I.rollTime; k.rollResult = roll(r.position, list.length); onEvent?.('box', r); }
+        break;
+      }
+    }
+    // états des karts
+    for (const r of list) {
+      const k = r.kart;
+      if (k.rolling > 0) { k.rolling -= dt; if (k.rolling <= 0) { k.item = k.rollResult; onEvent?.('got', r, k.item); } }
+      for (const key of ['star', 'shield', 'shock']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
+      k.topMul = (1 + k.coins * I.coinSpeedBonus) * (k.star > 0 ? I.starMul : 1) * (k.shock > 0 ? I.shockMul : 1);
+      // étoile : on renverse ceux qu'on touche
+      if (k.star > 0) for (const o of list) if (o !== r && (o.kart.x - k.x) ** 2 + (o.kart.z - k.z) ** 2 < 6 && o.kart.spin <= 0) hit(o, r);
+    }
+    // projectiles
+    for (const th of [...things]) {
+      th.life -= dt; if (th.arm > 0) th.arm -= dt;
+      if (th.life <= 0) { remove(th); continue; }
+      if (th.kind === 'rouge' && th.target) { // tête chercheuse : suit la piste puis fonce sur la cible
+        const tk = th.target.kart, d = Math.hypot(tk.x - th.x, tk.z - th.z);
+        let ax, az;
+        if (d < 18) { ax = (tk.x - th.x) / d; az = (tk.z - th.z) / d; }
+        else { const loc = sp.locate(th.x, th.z, th.idx); th.idx = loc.i; const p = sp.pts[(loc.i + 8) % sp.N]; const l = Math.hypot(p[0] - th.x, p[1] - th.z) || 1; ax = (p[0] - th.x) / l; az = (p[1] - th.z) / l; }
+        const sp0 = Math.hypot(th.vx, th.vz) || I.redSpeed;
+        th.vx += (ax * sp0 - th.vx) * Math.min(1, dt * 6); th.vz += (az * sp0 - th.vz) * Math.min(1, dt * 6);
+      }
+      if (th.kind !== 'banane') {
+        th.x += th.vx * dt; th.z += th.vz * dt;
+        const loc = sp.locate(th.x, th.z, th.idx); th.idx = loc.i;
+        const lim = sp.width / 2 + CONFIG.track.wallMargin - 0.5;
+        if (Math.abs(loc.lateral) > lim) { // rebond sur le bord
+          const t = sp.tan[loc.i], nx = -t[1], nz = t[0], sgn = Math.sign(loc.lateral), vn = th.vx * nx + th.vz * nz;
+          th.x -= nx * sgn * (Math.abs(loc.lateral) - lim); th.z -= nz * sgn * (Math.abs(loc.lateral) - lim);
+          if (vn * sgn > 0) { th.vx -= 2 * vn * nx; th.vz -= 2 * vn * nz; }
+          if (th.kind === 'rouge') th.life = Math.min(th.life, 0.6);
+        }
+        th.mesh.rotation.y += dt * 12;
+      }
+      th.mesh.position.x = th.x; th.mesh.position.z = th.z;
+      // contact avec un kart
+      for (const r of list) {
+        if (th.arm > 0 && r === th.owner) continue;
+        const k = r.kart;
+        if ((k.x - th.x) ** 2 + (k.z - th.z) ** 2 < I.hitRadius ** 2) { hit(r, th.owner); remove(th); break; }
+      }
+    }
+  }
+
+  function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } for (const r of racers.values()) resetKart(r.kart); }
+
+  return { update, use, reset, resetKart, roll, hit, get things() { return things; }, boxes, data };
+}

@@ -26,7 +26,7 @@ console.log('après join', st); assert(st.ch === 'renard', 'personnage reçu'); 
 await pad.evaluate(() => { setTimeout(() => document.querySelector('#charsLobby [data-ch=panda]').click()); }); await sleep(500);
 assert(await host.evaluate(() => window.__kp.room.players[0].character) === 'panda', 'changement de personnage');
 // le chef voit « Lancer » ; bots +/-
-assert(await pad.evaluate(() => !document.getElementById('startBtn').classList.contains('hidden')), 'bouton Lancer pour le chef');
+assert(await pad.evaluate(() => !document.getElementById('startBtn')), 'pas de bouton Lancer sur le téléphone');
 await host.evaluate(() => { document.getElementById('botPlus').click(); document.getElementById('botLevel').click(); });
 st = await host.evaluate(() => ({ n: window.__kp.game.racers.size, lvl: document.getElementById('botLevel').textContent }));
 console.log('bots', st); assert(st.n === 5 && st.lvl === 'Difficile', 'réglage des bots');
@@ -50,11 +50,11 @@ assert(res.phase === 'results', 'course terminée');
 assert(res.list.filter(r => r.bot).every(r => r.fin), 'les bots finissent');
 assert(/record/i.test(res.rec), 'record enregistré');
 
-// la manette voit les résultats + Rejouer (chef)
+// la manette voit les résultats ; seul l'écran relance
 await sleep(400);
-assert(await pad.$eval('#resultsPanel', e => !e.classList.contains('hidden')), 'résultats sur le téléphone');
-await pad.evaluate(() => { setTimeout(() => document.getElementById('againBtn').click()); }); await sleep(600);
-assert(await host.evaluate(() => window.__kp.game.phase) === 'lobby', 'rejouer depuis le téléphone');
+assert(await pad.evaluate(() => !document.getElementById('resultsPanel').classList.contains('hidden')), 'résultats sur le téléphone');
+await host.evaluate(() => document.getElementById('againBtn').click()); await sleep(300);
+assert(await host.evaluate(() => window.__kp.game.phase) === 'lobby', 'rejouer depuis l\'écran');
 
 // 🔄 sur la manette : on revient tout seul, même place
 const slotBefore = await host.evaluate(() => window.__kp.room.players[0].slot);

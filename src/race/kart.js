@@ -28,6 +28,9 @@ export function makeKartMesh(color, character) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 0.5), toon('#2b2d42')); seat.position.set(0, 1.1, 0.7);
   const head = animalHead(character); head.position.set(0, 1.8, 0.2);
   g.add(body, nose, seat, head);
+  g.userData.body = body; g.userData.color = color;
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 12), new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.28, depthWrite: false }));
+  bubble.position.y = 1; bubble.visible = false; g.add(bubble); g.userData.bubble = bubble;
   const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.4, 10); wheelGeo.rotateZ(Math.PI / 2);
   const wheelMat = toon('#2b2d42');
   g.userData.wheels = [];
@@ -57,9 +60,14 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   k.offroad = Math.abs(loc.lateral) > sp.width / 2 + CONFIG.track.curbWidth;
 
   if (frozen) input = { s: 0, g: 0, b: 0, d: 0 };
+  if (k.spin > 0) { // touché : on tourne sur soi-même, plus de contrôle, on ralentit fort
+    k.spin -= dt; k.spinAngle = (k.spinAngle || 0) + dt * 14;
+    input = { s: 0, g: 0, b: 0, d: 0 }; fwd *= Math.max(0, 1 - 3 * dt);
+    if (k.spin <= 0) k.spinAngle = 0;
+  }
   const boosting = k.boost > 0;
   if (boosting) k.boost -= dt; else k.boostMul = 1;
-  const top = K.maxSpeed * (k.offroad && !boosting ? K.offroadMax : 1) * k.boostMul;
+  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) ? K.offroadMax : 1) * k.boostMul * (k.topMul || 1);
 
   // Accélération / freinage
   if (boosting) fwd += K.accel * 2 * dt;
@@ -114,7 +122,13 @@ export function stepKart(k, input, dt, sp, frozen = false) {
 
 export function updateKartMesh(mesh, k, dt) {
   mesh.position.set(k.x, 0, k.z);
-  mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0);
+  mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0) + (k.spinAngle || 0);
+  // étoile : le kart clignote en couleurs ; bouclier : bulle
+  const ud = mesh.userData;
+  if (k.star > 0) { ud.body.material.color.setHSL((performance.now() / 300) % 1, 0.9, 0.6); ud.starOn = true; }
+  else if (ud.starOn) { ud.body.material.color.set(ud.color); ud.starOn = false; }
+  ud.bubble.visible = k.shield > 0;
+  if (k.shock > 0) mesh.scale.setScalar(0.65); else mesh.scale.setScalar(1);
   for (const w of mesh.userData.wheels) w.rotation.x -= k.speed * dt / 0.42;
   const sp = mesh.userData.spark;
   const D = CONFIG.kart.drift;

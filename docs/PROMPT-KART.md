@@ -40,7 +40,7 @@ host → pad   { t:'rumble', ms }
 - **Paysage forcé** (rotation CSS). Modes **Inclinaison** (calibration, permission iOS dans un tap) ou **Boutons**, mémorisés.
 - Gros boutons Gaz / Frein / Dérapage / Objet, retour haptique (visuel sur iOS).
 - Affiche nom, couleur, position, tour, objet, pièces ; écran d'attente avec choix du perso et bouton Prêt.
-- Le 1er connecté est **chef de salon** : il choisit mode et circuit et lance la course depuis son téléphone.
+- **Seul l'écran (l'hôte) lance et relance la course.** Les téléphones choisissent leur personnage et leurs réglages.
 
 ### Écran hôte
 - Accueil : QR + code, joueurs connectés, bots ajoutables.
@@ -90,7 +90,7 @@ data/ tests/ docs/ CLAUDE.md
 2. ✅ **v0.2 — Conduire** : kart, physique arcade, Prairie (spline), caméra de poursuite, tours + chrono.
 3. ✅ **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats.
 4. ✅ **v0.4 — Le lobby** : perso/couleur, chef de salon, bots, profils IndexedDB.
-5. **v0.5 — Objets**.
+5. ✅ **v0.5 — Objets**.
 6. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
 7. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte.
 8. **v0.8 — Ma ville (OpenStreetMap)** : voir §7.

@@ -49,6 +49,7 @@ let token = store.get('token') || '';
 const canTilt = typeof DeviceMotionEvent !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 let control = store.get('control') || (canTilt ? 'tilt' : 'buttons');
 let autoGas = store.get('autoGas') === '1';
+let hadItem = false;
 let net = null, code = '', me = null, phase = 'lobby', leader = false, tryDriving = false;
 
 async function join(auto = false) {
@@ -118,25 +119,31 @@ function onState(m) {
   phase = m.phase; leader = !!m.leader;
   const ord = n => (n === 1 ? '1er' : n + 'e');
   let t;
-  if (phase === 'lobby') t = leader ? '👑 Tu es le chef' : `En attente du chef… (${m.players} pilote${m.players > 1 ? 's' : ''})`;
+  if (phase === 'lobby') t = `En attente du départ… (${m.players} pilote${m.players > 1 ? 's' : ''})`;
   else if (phase === 'countdown') t = 'Prêt… 🚦';
   else if (phase === 'race') t = m.finished ? `Arrivé ${ord(m.pos)} 🏁` : `${ord(m.pos)} / ${m.players} · Tour ${m.lap}/${m.laps}`;
   else t = `🏆 ${ord(m.pos)} / ${m.players}`;
   $('info').textContent = t;
+  // 🎁 affiche l'objet tenu
+  const ITEMS = { turbo: '🍄', banane: '🍌', verte: '🟢', rouge: '🔴', eclair: '⚡', etoile: '⭐', bouclier: '🛡️', pieces: '🪙' };
+  const btn = document.querySelector('.pad-btn.item');
+  const icon = m.rolling ? '🎲' : (m.item ? ITEMS[m.item] : '🎁');
+  if (btn.firstChild.textContent !== icon) btn.firstChild.textContent = icon;
+  btn.classList.toggle('has', !!m.item);
+  btn.querySelector('small').textContent = m.item ? 'Lancer !' : m.rolling ? '…' : 'Objet';
+  if (m.item && !hadItem) vibrate(40);
+  hadItem = !!m.item;
+  $('coins').textContent = m.coins ? `🪙 ${m.coins}` : '';
   if (changed && phase !== 'lobby') tryDriving = false;
   const inLobby = phase === 'lobby';
   $('lobbyPanel').classList.toggle('hidden', !inLobby || tryDriving);
   $('backToLobby').classList.toggle('hidden', !inLobby || !tryDriving);
-  $('startBtn').classList.toggle('hidden', !leader);
-  $('lobbyMsg').textContent = leader ? 'Tu peux aussi lancer depuis l’écran.' : 'Le chef 👑 ou l’écran lance la course.';
+  $('lobbyMsg').textContent = 'La course se lance depuis l’écran 🖥️';
   $('resultsPanel').classList.toggle('hidden', phase !== 'results');
   $('resTitle').textContent = `🏆 Tu es ${ord(m.pos)} !`;
-  $('againBtn').classList.toggle('hidden', !leader);
-  $('resMsg').textContent = leader ? '' : 'Le chef 👑 ou l’écran relance une course.';
+  $('resMsg').textContent = 'L’écran relance une course 🖥️';
   if (changed && phase === 'countdown' && control === 'tilt') toast('Tiens ton volant droit… 🛞');
 }
-$('startBtn').addEventListener('click', () => net?.send({ t: MSG.MENU, action: 'ok' }));
-$('againBtn').addEventListener('click', () => net?.send({ t: MSG.MENU, action: 'ok' }));
 $('tryBtn').addEventListener('click', () => { tryDriving = true; $('lobbyPanel').classList.add('hidden'); $('backToLobby').classList.remove('hidden'); });
 $('backToLobby').addEventListener('click', () => { tryDriving = false; $('lobbyPanel').classList.remove('hidden'); $('backToLobby').classList.add('hidden'); });
 

@@ -34,9 +34,15 @@
 - **🔄 Recharger sans perdre sa place** : manette (rejoint seule) et écran (garde le code, les manettes reviennent seules)
 - Réglages de la manette accessibles avant de rejoindre (sensibilité avec volant de test, inverser, gaz auto, vibrations)
 
+### v0.5 — Objets
+- Seul l'écran lance / relance la course (plus de bouton sur les téléphones)
+- Boîtes ❓ sur la piste, tirage selon la place (les derniers ont les meilleurs objets)
+- 8 objets : 🍄 turbo, 🍌 banane, 🟢 carapace verte (rebondit), 🔴 carapace rouge (tête chercheuse), ⚡ éclair, ⭐ étoile, 🛡️ bouclier, 🪙 pièces (+ vitesse, perdues quand on est touché)
+- Objet affiché dans chaque vue et sur le bouton 🎁 du téléphone, vibrations, bannières (« Aïe ! », « Protégé ! »)
+- Les bots ramassent et utilisent les objets
+
 ## À faire
-1. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone
-2. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
-3. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
-4. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-5. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
+2. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
+3. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
+4. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

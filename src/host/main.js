@@ -50,7 +50,6 @@ function startNetwork(tries = 0) {
   });
 }
 
-const prevItem = new Map(); // détection d'appui sur 🎁 (front montant)
 function handle(connId, m) {
   if (m.t === MSG.JOIN) {
     const res = room.join(connId, m);
@@ -67,15 +66,11 @@ function handle(connId, m) {
   switch (m.t) {
     case MSG.IN: {
       if (m.seq >= p.input.seq || m.seq < p.input.seq - 1000) p.input = m;
-      const was = prevItem.get(p.id) || 0;
-      if (m.i && !was && p === room.leader) leaderAction();
-      prevItem.set(p.id, m.i);
       break;
     }
     case MSG.PICK:
       if (game.phase === 'lobby' || game.phase === 'results') { p.character = m.character; saveProfile(p); playersChanged(); }
       break;
-    case MSG.MENU: if (m.action === 'ok' && p === room.leader) leaderAction(); break;
     case MSG.PING: host.send(connId, { t: MSG.PONG, ts: m.ts }); break;
     case MSG.RTT: p.rtt = Math.round(m.ms); break;
   }
@@ -87,7 +82,7 @@ function renderPlayers() {
   const humans = room.players.map(p => `
     <li class="${p.connected ? '' : 'off'}">
       <span class="emo">${emoji(p.character)}</span><span class="dot" style="background:${p.color}"></span>
-      <span class="name">${esc(p.name)} ${p === leader ? '<span class="crown" title="Chef de salon">👑</span>' : ''}</span>
+      <span class="name">${esc(p.name)}</span>
       <span class="meta" data-rtt="${p.id}">${p.connected ? (p.rtt != null ? p.rtt + ' ms' : '…') : 'déconnecté'}</span>
     </li>`).join('');
   $('players').innerHTML = humans || '<li class="off"><span class="name">En attente de joueurs… scanne le QR code 📱</span></li>';
@@ -104,7 +99,7 @@ let kbUsed = false;
 addEventListener('keydown', e => {
   keys.add(e.key);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) { e.preventDefault(); if (!kbUsed) { kbUsed = true; playersChanged(); } }
-  if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) leaderAction();
+  if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) hostAction();
 });
 addEventListener('keyup', e => keys.delete(e.key));
 function keyboardInput() {
@@ -164,6 +159,8 @@ function buildViews() {
       <span class="who" style="background:${racer.player.color}">${esc(racer.player.name)}</span>
       <span class="vlap">Tour <b class="l">1</b>/${CONFIG.race.laps}</span>
       <span class="vpos"><b class="p">1</b><small class="of">/1</small></span>
+      <span class="vitem"><span class="ic"></span></span>
+      <span class="vcoins">🪙 <b class="c">0</b></span>
       <span class="vboost"></span>
       <div class="vbanner hidden"></div>
     </div>`).join('');
@@ -185,9 +182,9 @@ $('reloadBtn').addEventListener('click', () => {
   reloadKeepingSeat('kp.hostReload');
 });
 
-$('startBtn').addEventListener('click', () => leaderAction());
-$('againBtn').addEventListener('click', () => leaderAction());
-function leaderAction() {
+$('startBtn').addEventListener('click', () => hostAction());
+$('againBtn').addEventListener('click', () => hostAction());
+function hostAction() {
   if (game.phase === 'lobby') { if (game.racers.size) game.start(); }
   else if (game.phase === 'results') game.backToLobby();
 }
@@ -207,6 +204,12 @@ function onEvent(ev, r) {
   const p = r.player;
   if (ev === 'wall') rumble(p, 60);
   if (ev === 'bump') rumble(p, 80);
+  if (ev === 'box') rumble(p, 30);
+  if (ev === 'got') rumble(p, 50);
+  if (ev === 'hit') { rumble(p, 300); viewBanner(r, 'Aïe ! 💫', 900); }
+  if (ev === 'shock') { rumble(p, 200); viewBanner(r, '⚡ Rétréci !', 1200); }
+  if (ev === 'shield') { rumble(p, 80); viewBanner(r, '🛡️ Protégé !', 900); }
+  if (ev === 'use' && arguments[2] === 'etoile') viewBanner(r, '⭐ Invincible !', 1200);
   if (ev === 'lap') { rumble(p, 120); viewBanner(r, r.lap.lap === CONFIG.race.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
   if (ev === 'finish') { rumble(p, 300); viewBanner(r, `${ordinal(r.position)} ! 🎉`, 3000); }
 }
@@ -247,6 +250,8 @@ async function showRecord() {
   $('record').textContent = rec?.bestTime ? `🏆 Record ${game.def.name} : ${fmtTime(rec.bestTime.time)} par ${rec.bestTime.name} ${emoji(rec.bestTime.character)}` : `Circuit ${game.def.name} · pas encore de record`;
 }
 
+const itemEmoji = id => game.items.data.items[id]?.emoji || '';
+const ROLL = ['🍄', '🍌', '🟢', '🔴', '⚡', '⭐', '🛡️', '🪙'];
 function updateHud() {
   const ph = game.phase;
   if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); $('count').textContent = n > 0 ? n : 'GO'; }
@@ -259,6 +264,10 @@ function updateHud() {
     el.querySelector('.of').textContent = '/' + all.length;
     el.querySelector('.l').textContent = Math.max(1, r.lap.lap);
     el.querySelector('.vboost').textContent = r.kart.boost > 0 ? '🔥' : r.kart.drift ? '💨' : '';
+    const k = r.kart, ic = el.querySelector('.ic');
+    ic.textContent = k.rolling > 0 ? ROLL[Math.floor(performance.now() / 90) % ROLL.length] : k.item ? itemEmoji(k.item) : '';
+    el.querySelector('.vitem').classList.toggle('full', !!k.item);
+    el.querySelector('.c').textContent = k.coins || 0;
   }
   $('hRank').innerHTML = all.map(x => `<li><span class="dot" style="background:${x.player.color}"></span>${x.position}. ${esc(x.player.name)}${x.lap.finished ? ' 🏁' : ''}</li>`).join('');
 }
@@ -272,7 +281,8 @@ setInterval(() => {
     const r = game.racers.get(p.id);
     host.send(p.connId, {
       t: MSG.STATE, phase: game.phase, leader: room.leader === p, players: game.racers.size,
-      character: p.character, pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: CONFIG.race.laps, finished: !!r?.lap?.finished,
+      character: p.character, item: r?.kart?.item || null, rolling: (r?.kart?.rolling || 0) > 0, coins: r?.kart?.coins || 0,
+      pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: CONFIG.race.laps, finished: !!r?.lap?.finished,
     });
     const el = document.querySelector(`[data-rtt="${p.id}"]`);
     if (el && p.rtt != null) el.textContent = p.rtt + ' ms';
