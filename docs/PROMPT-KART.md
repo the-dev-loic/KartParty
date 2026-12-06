@@ -1,6 +1,6 @@
 # Prompt de lancement — « Kart Party » (course de karts, téléphones = manettes)
 
-> Cahier des charges du projet. Le jalon v0.1 est fait (voir `docs/ROADMAP.md`) ; une nouvelle session reprend au jalon suivant.
+> Cahier des charges du projet. Les jalons faits sont cochés (voir `docs/ROADMAP.md`) ; une nouvelle session reprend au jalon suivant.
 
 ---
 
@@ -61,7 +61,8 @@ host → pad   { t:'rumble', ms }
 ## 3. Données
 
 - **Hôte — IndexedDB** (`src/data/db.js`) : `profiles`, `records`, `ghosts`, `history`, `settings`, `osmTracks`.
-- **Téléphone — localStorage** : `kp.token`, `kp.name`, `kp.color`, `kp.room`, `kp.control`, `kp.invert`.
+- **Téléphone — localStorage** : `kp.token`, `kp.name`, `kp.color`, `kp.character`, `kp.room`, `kp.control`, `kp.sens`, `kp.invert`, `kp.autoGas`, `kp.vibrate`.
+- **Appli** : PWA installable (écran et manette), partage du lien, rechargement sans perdre sa place.
 - **Fichiers JSON** : `data/tracks/*.json`, `data/characters.json`, `data/items.json`, `reglages.json` (+ `admin.html`).
 - **v2** : classements en ligne via Supabase. IDs en UUID et dates ISO dès maintenant.
 
@@ -88,7 +89,7 @@ data/ tests/ docs/ CLAUDE.md
 1. ✅ **v0.1 — Le lien** : salon, QR, manette, cube piloté, latence, reconnexion.
 2. ✅ **v0.2 — Conduire** : kart, physique arcade, Prairie (spline), caméra de poursuite, tours + chrono.
 3. ✅ **v0.3 — À plusieurs** : écran partagé 1-4, classement, compte à rebours, résultats.
-4. **v0.4 — Le lobby** : perso/couleur, chef de salon, bots, profils IndexedDB.
+4. ✅ **v0.4 — Le lobby** : perso/couleur, chef de salon, bots, profils IndexedDB.
 5. **v0.5 — Objets**.
 6. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme.
 7. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte.

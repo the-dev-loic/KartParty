@@ -3,14 +3,31 @@ import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
 import { toon } from '../render/style.js';
 
-export function makeKartMesh(color) {
+// Tête d'animal (personnage original) posée sur le pilote.
+function animalHead(ch) {
+  const g = new THREE.Group();
+  const skin = toon(ch?.skin || '#ffe0bd'), ear = toon(ch?.earColor || '#ffe0bd'), dark = toon('#2b2d42');
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), skin); g.add(head);
+  const add = (geo, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  switch (ch?.ears) {
+    case 'long': for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.15, 0.7, 4, 8), ear, s * 0.25, 0.85, 0.05, -s * 0.15); break;
+    case 'pointy': for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.22, 0.45, 4), ear, s * 0.35, 0.62, 0, -s * 0.35); break;
+    case 'round': for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.22, 8, 6), ear, s * 0.45, 0.48, 0); break;
+    case 'big': for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12), ear, s * 0.5, 0.5, 0).rotation.x = Math.PI / 2; break;
+    case 'eyes': for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.2, 8, 6), ear, s * 0.28, 0.55, -0.15); add(new THREE.SphereGeometry(0.09, 6, 4), dark, s * 0.28, 0.58, -0.32); } break;
+    case 'none': add(new THREE.ConeGeometry(0.14, 0.35, 6), ear, 0, -0.05, -0.7).rotation.x = -Math.PI / 2; break; // bec
+  }
+  if (ch?.ears !== 'eyes') for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.08, 6, 4), dark, s * 0.22, 0.12, -0.55);
+  return g;
+}
+
+export function makeKartMesh(color, character) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.8), toon(color)); body.position.y = 0.6;
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.8), toon(color)); nose.position.set(0, 0.55, -1.6);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 0.5), toon('#2b2d42')); seat.position.set(0, 1.1, 0.7);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), toon('#ffe0bd')); head.position.set(0, 1.75, 0.2);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(color)); helmet.position.set(0, 1.8, 0.2);
-  g.add(body, nose, seat, head, helmet);
+  const head = animalHead(character); head.position.set(0, 1.8, 0.2);
+  g.add(body, nose, seat, head);
   const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.4, 10); wheelGeo.rotateZ(Math.PI / 2);
   const wheelMat = toon('#2b2d42');
   g.userData.wheels = [];

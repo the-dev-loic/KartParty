@@ -15,7 +15,7 @@ export class Room {
   }
 
   // Un téléphone dit bonjour. Renvoie { player, reconnected } ou null si plein.
-  join(connId, { token, name, color }) {
+  join(connId, { token, name, color, character }) {
     let p = token && this.players.find(x => x.token === token);
     const reconnected = !!p;
     if (!p) {
@@ -24,7 +24,7 @@ export class Room {
       p = {
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
         token: token || String(Math.random()).slice(2),
-        slot, name, color: this.pickColor(color, slot),
+        slot, name, color: this.pickColor(color, slot), character: character || null,
         input: { s: 0, g: 0, b: 0, d: 0, i: 0, seq: 0 }, rtt: null,
       };
       this.players.push(p);
@@ -32,6 +32,7 @@ export class Room {
     } else {
       if (p.connId) this.byConn.delete(p.connId); // ancienne connexion morte
       p.name = name || p.name;
+      if (character) p.character = character;
     }
     p.connId = connId;
     p.connected = true;

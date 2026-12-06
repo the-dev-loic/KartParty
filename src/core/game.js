@@ -6,12 +6,15 @@ import { buildSpline } from '../track/spline.js';
 import { buildTrack } from '../track/builder.js';
 import { createKart, stepKart, makeKartMesh, updateKartMesh } from '../race/kart.js';
 import { createLapState, updateLap, rank } from '../race/ranking.js';
+import { createBrain, botInput } from '../race/bots.js';
 
 const STEP = 1 / 60;
 
 export async function createGame(canvas, { onPhase, onEvent } = {}) {
   const def = await (await fetch('data/tracks/prairie.json')).json();
   const sp = buildSpline(def);
+  const characters = await (await fetch('data/characters.json')).json();
+  const charOf = id => characters.find(c => c.id === id) || null;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
@@ -49,10 +52,15 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     for (const [id, r] of racers) if (!ids.has(id)) { scene.remove(r.mesh); racers.delete(id); }
     for (const p of players) {
       let r = racers.get(p.id);
+      if (r && (r.charId !== p.character || r.color !== p.color)) { // personnage ou couleur changés : nouveau modèle
+        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); updateKartMesh(r.mesh, r.kart, 0);
+      }
       if (!r) {
-        r = { player: p, mesh: makeKartMesh(p.color), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
+        r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
         scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r);
       }
+      if (p.bot && !r.brain) r.brain = createBrain(p.bot.level, p.slot + 1);
+      if (p.bot) r.brain.L = createBrain(p.bot.level, 0).L;
       r.player = p;
     }
     const kept = viewIds.filter(id => racers.has(id));
@@ -75,7 +83,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (racing) raceTime += dt;
     for (const r of racers.values()) {
       const done = r.lap.finished && phase !== 'lobby';
-      const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.player.input;
+      const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.brain ? (phase === 'lobby' ? { s: 0, g: 0, b: 0, d: 0 } : botInput(r.brain, r.kart, sp, dt)) : r.player.input;
       stepKart(r.kart, input, dt, sp, phase === 'countdown');
       if (r.kart.hitWall && Math.abs(r.kart.speed) > 8) onEvent?.('wall', r);
       if (racing) {
@@ -180,6 +188,6 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       viewIds = next; resize();
     },
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
-    track: sp, def, renderer,
+    track: sp, def, renderer, characters,
   };
 }

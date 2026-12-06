@@ -1,12 +1,13 @@
 // Messages échangés hôte ↔ manette. Courts, versionnés, validés à la réception.
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const MSG = {
   JOIN: 'join',       // pad → host  { v, token, name, color }
   WELCOME: 'welcome', // host → pad  { playerId, slot, color, name, leader }
   FULL: 'full',       // host → pad  salon plein
   IN: 'in',           // pad → host  { s, g, b, d, i, seq }
-  MENU: 'menu',       // pad → host  { action }
+  MENU: 'menu',       // pad → host  { action }  (ok = lancer / rejouer, pour le chef)
+  PICK: 'pick',       // pad → host  { character }
   PING: 'ping',       // pad → host  { ts }
   PONG: 'pong',       // host → pad  { ts }
   RTT: 'rtt',         // pad → host  { ms }
@@ -27,7 +28,10 @@ export function sanitize(msg) {
         token: String(msg.token || '').slice(0, 64),
         name: String(msg.name || 'Joueur').trim().slice(0, 12) || 'Joueur',
         color: /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : null,
+        character: /^[a-z]{1,16}$/.test(msg.character) ? msg.character : null,
       };
+    case MSG.PICK:
+      return /^[a-z]{1,16}$/.test(msg.character) ? { t: MSG.PICK, character: msg.character } : null;
     case MSG.IN:
       return { t: MSG.IN, s: clamp(msg.s, -1, 1), g: bit(msg.g), b: bit(msg.b), d: bit(msg.d), i: bit(msg.i), seq: msg.seq | 0 };
     case MSG.MENU:

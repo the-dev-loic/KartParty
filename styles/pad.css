@@ -54,3 +54,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fffaf2; fon
 .check { display: flex; gap: 8px; align-items: center; } .check input { width: 22px; height: 22px; }
 .tip { font-size: 12px; font-weight: 500; color: #666; margin: 0; max-width: 340px; text-align: center; }
 #settings { flex-direction: column; }
+
+/* v0.4 : outils, personnages, panneaux */
+#tools { position: absolute; right: 8px; top: 6px; display: flex; gap: 6px; z-index: 8; }
+.tool { font-size: 18px; width: 38px; height: 38px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
+.tool:active { transform: translateY(2px); box-shadow: none; }
+#pad header { padding-right: 150px; }
+.chars { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 640px; }
+.chars button { border: 3px solid transparent; background: #fff; border-radius: 16px; padding: 2px 8px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 3px 0 rgba(0,0,0,.12); font: inherit; }
+.chars button span { font-size: 28px; line-height: 1.1; } .chars button small { font-size: 10px; font-weight: 700; }
+.chars button.sel { border-color: #ff5d73; background: #ffe8ee; transform: scale(1.06); }
+#join { gap: 7px; }
+#join .choice .opt { padding: 4px 14px; font-size: 24px; }
+.panel { position: absolute; inset: 46px 0 0 0; background: rgba(255,250,242,.97); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; z-index: 4; }
+.panel h2 { margin: 0; color: #ff5d73; font-size: 24px; }
+.panel .chars button span { font-size: 36px; }
+.floating { position: absolute; left: 12px; bottom: 12px; z-index: 4; }
+.wheel-ring.small { width: 90px; height: 90px; border-width: 11px; }
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: #2b2d42; color: #fff; padding: 8px 16px; border-radius: 14px; font-weight: 700; z-index: 20; max-width: 90%; text-align: center; }
+#settings { z-index: 15; }

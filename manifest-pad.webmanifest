@@ -1,0 +1,18 @@
+{
+  "name": "Kart Party — manette",
+  "short_name": "Manette Kart",
+  "description": "La manette de Kart Party sur ton téléphone.",
+  "id": "./pad.html",
+  "start_url": "./pad.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#fffaf2",
+  "theme_color": "#ff5d73",
+  "lang": "fr",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

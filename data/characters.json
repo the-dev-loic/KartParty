@@ -1,0 +1,10 @@
+[
+  { "id": "lapin",     "name": "Lapin",     "emoji": "🐰", "skin": "#ffffff", "ears": "long",   "earColor": "#ffc2d1" },
+  { "id": "renard",    "name": "Renard",    "emoji": "🦊", "skin": "#ff9f43", "ears": "pointy", "earColor": "#2b2d42" },
+  { "id": "panda",     "name": "Panda",     "emoji": "🐼", "skin": "#ffffff", "ears": "round",  "earColor": "#2b2d42" },
+  { "id": "grenouille","name": "Grenouille","emoji": "🐸", "skin": "#7bd389", "ears": "eyes",   "earColor": "#ffffff" },
+  { "id": "chat",      "name": "Chat",      "emoji": "🐱", "skin": "#ffd23f", "ears": "pointy", "earColor": "#ff9f43" },
+  { "id": "pingouin",  "name": "Pingouin",  "emoji": "🐧", "skin": "#3d405b", "ears": "none",   "earColor": "#ffb703" },
+  { "id": "ours",      "name": "Ours",      "emoji": "🐻", "skin": "#a0704d", "ears": "round",  "earColor": "#7a5236" },
+  { "id": "souris",    "name": "Souris",    "emoji": "🐭", "skin": "#c9c9d6", "ears": "big",    "earColor": "#ffc2d1" }
+]

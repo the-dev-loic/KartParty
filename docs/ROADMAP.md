@@ -25,10 +25,18 @@
 - Réglages ⚙️ sur la manette : sensibilité, inverser, gaz automatique
 - Chocs entre karts (avec vibration)
 
+### v0.4 — Le salon et l'appli
+- 8 personnages animaux originaux (têtes sur les karts), choisis sur le téléphone avant ou après avoir rejoint
+- Bots (0 à 7, Facile / Moyen / Difficile) qui complètent la grille ; réglage mémorisé
+- Profils (stats par téléphone) et records par circuit en IndexedDB, affichés au salon et aux résultats
+- Le chef lance / relance depuis son téléphone ; « Essayer de rouler » dans le salon
+- **Appli installable** (écran + manette), 📤 partager le lien, ⛶ plein écran
+- **🔄 Recharger sans perdre sa place** : manette (rejoint seule) et écran (garde le code, les manettes reviennent seules)
+- Réglages de la manette accessibles avant de rejoindre (sensibilité avec volant de test, inverser, gaz auto, vibrations)
+
 ## À faire
-1. **v0.4 — Le lobby** : choix perso/couleur, chef de salon qui lance, bots, profils IndexedDB
-2. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone
-3. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
-4. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`, PWA hors-ligne de l'hôte
-5. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-6. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. **v0.5 — Objets** : boîtes, 8 objets, vibrations, objet affiché sur le téléphone
+2. **v0.6 — Contenu** : Plage, Château de bonbons, Grand Prix, records + fantôme
+3. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
+4. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
+5. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

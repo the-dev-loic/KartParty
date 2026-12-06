@@ -2,16 +2,26 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Manette Kart">
   <meta name="theme-color" content="#fffaf2">
+  <link rel="manifest" href="manifest-pad.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Kart Party — manette</title>
   <link rel="stylesheet" href="styles/pad.css">
   <script src="vendor/peerjs.min.js"></script>
 </head>
 <body>
 <div id="app">
+  <!-- Barre d'outils toujours visible -->
+  <nav id="tools">
+    <button id="shareBtn" class="tool" aria-label="Partager">📤</button>
+    <button id="reloadBtn" class="tool" aria-label="Recharger">🔄</button>
+    <button id="settingsBtn" class="tool" aria-label="Réglages">⚙️</button>
+  </nav>
+
   <!-- Écran 1 : rejoindre -->
   <section id="join" class="screen">
     <h1>Kart <span>Party</span></h1>
@@ -20,6 +30,7 @@
       <label>Prénom <input id="name" maxlength="12" autocomplete="nickname" placeholder="Prénom"></label>
     </div>
     <div id="colors"></div>
+    <div class="chars" id="charsJoin"></div>
     <div class="row choice" role="radiogroup" aria-label="Comment tu conduis ?">
       <button class="opt" data-ctrl="tilt">🛞<b>Inclinaison</b><small>tourne le téléphone</small></button>
       <button class="opt" data-ctrl="buttons">🎮<b>Boutons</b><small>flèches ◀ ▶</small></button>
@@ -33,7 +44,6 @@
     <header>
       <span id="me" class="me"></span>
       <span id="info"></span>
-      <button id="settingsBtn" class="gum small" aria-label="Réglages">⚙️</button>
       <span id="rtt" class="rtt">… ms</span>
     </header>
     <div class="left">
@@ -50,26 +60,60 @@
       <button class="pad-btn brake" data-k="b">⏪<small>Frein</small></button>
       <button class="pad-btn gas" data-k="g">⏩<small>Gaz</small></button>
     </div>
-    <div id="overlay" class="overlay hidden"><p id="overlayMsg">Reconnexion…</p></div>
 
-    <!-- Réglages -->
-    <div id="settings" class="overlay hidden">
-      <div class="card">
-        <h2>Réglages</h2>
-        <div class="row choice small">
-          <button class="opt" data-ctrl="tilt">🛞<b>Inclinaison</b></button>
-          <button class="opt" data-ctrl="buttons">🎮<b>Boutons</b></button>
-        </div>
-        <div id="tiltSettings">
-          <label class="slider">Sensibilité <input id="sens" type="range" min="0" max="100"><span id="sensVal"></span></label>
-          <label class="check"><input id="invert" type="checkbox"> Inverser le sens</label>
-          <p class="tip">Tiens le téléphone comme un volant, écran face à toi, puis appuie sur 🎯 Recentrer.</p>
-        </div>
-        <label class="check"><input id="autoGas" type="checkbox"> Gaz automatique (plus facile)</label>
-        <button id="settingsClose" class="gum">OK</button>
+    <!-- Salon : choix du personnage + lancement (chef) -->
+    <div id="lobbyPanel" class="panel hidden">
+      <h2 id="lobbyTitle">Choisis ton personnage</h2>
+      <div class="chars" id="charsLobby"></div>
+      <div class="row">
+        <button id="startBtn" class="gum big hidden">Lancer la course 🏁</button>
+        <button id="tryBtn" class="gum small">🚗 Essayer de rouler</button>
       </div>
+      <p id="lobbyMsg" class="tip"></p>
     </div>
+    <button id="backToLobby" class="gum small floating hidden">🙂 Personnage</button>
+
+    <!-- Résultats -->
+    <div id="resultsPanel" class="panel hidden">
+      <h2 id="resTitle">🏆 Résultats</h2>
+      <button id="againBtn" class="gum big hidden">Rejouer 🔁</button>
+      <p class="tip" id="resMsg"></p>
+    </div>
+
+    <div id="overlay" class="overlay hidden"><p id="overlayMsg">Reconnexion…</p></div>
   </section>
+
+  <!-- Réglages : accessibles avant et pendant une partie -->
+  <div id="settings" class="overlay hidden">
+    <div class="card">
+      <h2>Réglages</h2>
+      <div class="row choice small">
+        <button class="opt" data-ctrl="tilt">🛞<b>Inclinaison</b></button>
+        <button class="opt" data-ctrl="buttons">🎮<b>Boutons</b></button>
+      </div>
+      <div id="tiltSettings">
+        <div class="row">
+          <div id="testWheel" class="wheel-ring small"><div class="wheel-dot"></div></div>
+          <div>
+            <label class="slider">Sensibilité <input id="sens" type="range" min="0" max="100"><span id="sensVal"></span></label>
+            <label class="check"><input id="invert" type="checkbox"> Inverser le sens</label>
+            <button id="calib2" class="gum small">🎯 Recentrer</button>
+          </div>
+        </div>
+        <p class="tip" id="tiltTip">Tiens le téléphone comme un volant, écran face à toi. Le volant doit tourner dans le même sens que toi.</p>
+      </div>
+      <label class="check"><input id="autoGas" type="checkbox"> Gaz automatique (plus facile)</label>
+      <label class="check"><input id="vibrate" type="checkbox"> Vibrations</label>
+      <div class="row">
+        <button id="installBtn" class="gum small hidden">📲 Installer l'appli</button>
+        <button id="leaveBtn" class="gum small hidden">🚪 Quitter la partie</button>
+      </div>
+      <p class="tip" id="installTip"></p>
+      <button id="settingsClose" class="gum">OK</button>
+      <p class="tip" id="padVersion"></p>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
 </div>
 <script type="module" src="src/pad/main.js"></script>
 </body>

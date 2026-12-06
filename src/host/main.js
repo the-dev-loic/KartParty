@@ -6,11 +6,17 @@ import { createHost } from '../net/transport.js';
 import { Room, makeRoomCode } from '../net/room.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
+import { BOT_NAMES } from '../race/bots.js';
+import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
+import { saveProfile, recordResult, getRecord, getSetting, setSetting } from '../data/db.js';
 
 const $ = id => document.getElementById(id);
 const room = new Room();
 let host = null, code = null;
 $('version').textContent = 'v' + CONFIG.version;
+initPwa();
+let toastTimer = 0;
+function toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms); }
 
 // ---------- Salon / réseau ----------
 function padUrl(c) { const u = new URL('pad.html', location.href); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
@@ -23,8 +29,11 @@ function showCode(c) {
 }
 function setStatus(text, cls = '') { const s = $('status'); s.textContent = text; s.className = 'status ' + cls; }
 
+// Le code du salon survit à un rechargement : les manettes se reconnectent toutes seules.
+const savedCode = (() => { try { return sessionStorage.getItem('kp.hostCode'); } catch { return null; } })();
 function startNetwork(tries = 0) {
-  code = makeRoomCode();
+  code = tries < 4 && savedCode ? savedCode : makeRoomCode();
+  try { sessionStorage.setItem('kp.hostCode', code); } catch {}
   showCode(code);
   setStatus('Connexion au réseau…');
   host = createHost(code, {
@@ -32,7 +41,9 @@ function startNetwork(tries = 0) {
     onMessage: handle,
     onClose: connId => { if (room.disconnect(connId)) playersChanged(); },
     onError: err => {
-      if (err.type === 'unavailable-id' && tries < 5) { host.destroy(); return startNetwork(tries + 1); }
+      if (err.type === 'unavailable-id' && tries < 8) { // juste après un rechargement, l'ancien code peut être encore réservé quelques secondes
+        host.destroy(); setStatus('Reprise du salon…'); return setTimeout(() => startNetwork(tries + 1), savedCode && tries < 4 ? 2500 : 0);
+      }
       if (['network', 'server-error', 'socket-error'].includes(err.type)) setStatus('Réseau indisponible, nouvel essai…', 'err');
       console.warn('[host]', err.type, err);
     },
@@ -45,7 +56,8 @@ function handle(connId, m) {
     const res = room.join(connId, m);
     if (!res) { host.send(connId, { t: MSG.FULL }); return; }
     const p = res.player;
-    host.send(connId, { t: MSG.WELCOME, v: PROTOCOL_VERSION, playerId: p.id, token: p.token, slot: p.slot, color: p.color, name: p.name, reconnected: res.reconnected });
+    host.send(connId, { t: MSG.WELCOME, v: PROTOCOL_VERSION, playerId: p.id, token: p.token, slot: p.slot, color: p.color, name: p.name, character: p.character, reconnected: res.reconnected });
+    saveProfile(p);
     playersChanged();
     return;
   }
@@ -60,25 +72,34 @@ function handle(connId, m) {
       prevItem.set(p.id, m.i);
       break;
     }
+    case MSG.PICK:
+      if (game.phase === 'lobby' || game.phase === 'results') { p.character = m.character; saveProfile(p); playersChanged(); }
+      break;
+    case MSG.MENU: if (m.action === 'ok' && p === room.leader) leaderAction(); break;
     case MSG.PING: host.send(connId, { t: MSG.PONG, ts: m.ts }); break;
     case MSG.RTT: p.rtt = Math.round(m.ms); break;
   }
 }
 
+const emoji = id => game?.characters.find(c => c.id === id)?.emoji || '🙂';
 function renderPlayers() {
   const leader = room.leader;
-  $('players').innerHTML = room.players.map(p => `
+  const humans = room.players.map(p => `
     <li class="${p.connected ? '' : 'off'}">
-      <span class="dot" style="background:${p.color}"></span>
+      <span class="emo">${emoji(p.character)}</span><span class="dot" style="background:${p.color}"></span>
       <span class="name">${esc(p.name)} ${p === leader ? '<span class="crown" title="Chef de salon">👑</span>' : ''}</span>
       <span class="meta" data-rtt="${p.id}">${p.connected ? (p.rtt != null ? p.rtt + ' ms' : '…') : 'déconnecté'}</span>
-    </li>`).join('') || '<li class="off"><span class="name">En attente de joueurs…</span></li>';
+    </li>`).join('');
+  $('players').innerHTML = humans || '<li class="off"><span class="name">En attente de joueurs… scanne le QR code 📱</span></li>';
+  $('botFaces').textContent = botPlayers.map(b => emoji(b.character)).join(' ');
+  $('botCount').textContent = botCount;
+  $('botLevel').textContent = CONFIG.bots.levels[botLevel].name;
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Joueur clavier (test sans téléphone) ----------
 const keys = new Set();
-const kb = { id: 'keyboard', slot: 7, name: 'Clavier', color: '#ffffff', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
+const kb = { id: 'keyboard', slot: 7, name: 'Clavier', color: '#ffffff', character: 'pingouin', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
 let kbUsed = false;
 addEventListener('keydown', e => {
   keys.add(e.key);
@@ -89,11 +110,40 @@ addEventListener('keyup', e => keys.delete(e.key));
 function keyboardInput() {
   kb.input = { s: (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), g: keys.has('ArrowUp') ? 1 : 0, b: keys.has('ArrowDown') ? 1 : 0, d: keys.has(' ') ? 1 : 0, i: 0 };
 }
-function allPlayers() { return kbUsed ? [...room.players, kb] : [...room.players]; }
+// ---------- Bots ----------
+let botCount = CONFIG.bots.defaultCount, botLevel = CONFIG.bots.defaultLevel, botPlayers = [];
+function rebuildBots() {
+  const used = new Set(room.players.map(p => p.slot));
+  const free = []; for (let s = 0; s < CONFIG.room.maxPlayers; s++) if (!used.has(s)) free.push(s);
+  if (kbUsed) kb.slot = free.shift() ?? 7;
+  const n = Math.min(botCount, free.length);
+  const chars = ['lapin', 'renard', 'panda', 'grenouille', 'chat', 'pingouin', 'ours', 'souris'];
+  const taken = new Set([...room.players.map(p => p.color), kbUsed ? kb.color : null]);
+  const colors = CONFIG.colors.filter(c => !taken.has(c));
+  const prev = new Map(botPlayers.map(b => [b.id, b]));
+  botPlayers = [];
+  for (let i = 0; i < n; i++) {
+    const id = 'bot' + i, b = prev.get(id) || { id, connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
+    Object.assign(b, { slot: free[i], name: BOT_NAMES[i], character: chars[(i * 3 + 2) % chars.length], color: colors[i % Math.max(1, colors.length)] || CONFIG.colors[i], bot: { level: botLevel } });
+    botPlayers.push(b);
+  }
+}
+function setBots(count, level = botLevel) {
+  if (game.phase !== 'lobby' && game.phase !== 'results') return;
+  botCount = Math.max(0, Math.min(CONFIG.bots.max, count)); botLevel = level;
+  setSetting('bots', { count: botCount, level: botLevel });
+  playersChanged();
+}
+$('botMinus').addEventListener('click', () => setBots(botCount - 1));
+$('botPlus').addEventListener('click', () => setBots(botCount + 1));
+$('botLevel').addEventListener('click', () => setBots(botCount, (botLevel + 1) % CONFIG.bots.levels.length));
+
+function allPlayers() { return [...room.players, ...(kbUsed ? [kb] : []), ...botPlayers]; }
 
 // ---------- Jeu ----------
 const game = await createGame($('scene'), { onPhase, onEvent });
 function playersChanged() {
+  rebuildBots();
   renderPlayers();
   $('startBtn').disabled = allPlayers().length === 0;
   game.syncPlayers(allPlayers());
@@ -120,6 +170,21 @@ function buildViews() {
 }
 const viewEl = id => document.querySelector(`.view[data-id="${CSS.escape(id)}"]`);
 
+// ---------- Outils de l'appli ----------
+$('shareBtn').addEventListener('click', async () => {
+  const msg = await share({ title: 'Kart Party', text: `Viens faire la course ! Code ${code} 🏁`, url: padUrl(code) });
+  if (msg) toast(msg);
+});
+$('installBtn').classList.toggle('hidden', isStandalone());
+$('installBtn').addEventListener('click', async () => { const tip = await install(); if (tip) toast(tip, 5000); });
+$('fsBtn').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.()?.catch(() => toast('Plein écran indisponible ici'));
+});
+$('reloadBtn').addEventListener('click', () => {
+  if (game.phase === 'race' && !confirm('Recharger pendant la course ? La course sera arrêtée (les joueurs gardent leur place).')) return;
+  reloadKeepingSeat('kp.hostReload');
+});
+
 $('startBtn').addEventListener('click', () => leaderAction());
 $('againBtn').addEventListener('click', () => leaderAction());
 function leaderAction() {
@@ -128,6 +193,7 @@ function leaderAction() {
 }
 
 function onPhase(phase) {
+  document.body.classList.toggle('racing', phase === 'race' || phase === 'countdown');
   $('lobby').classList.toggle('hidden', phase !== 'lobby');
   $('hud').classList.toggle('hidden', phase === 'lobby' || phase === 'results');
   $('views').classList.toggle('lobby', phase === 'lobby');
@@ -161,10 +227,24 @@ function viewBanner(r, text, ms) {
   bannerTimers.set(r.player.id, setTimeout(() => b.classList.add('hidden'), ms));
 }
 
-function showResults() {
+async function showResults() {
   const list = [...game.racers.values()].sort((a, b) => a.position - b.position);
-  $('resList').innerHTML = list.map(r => `<li><b>${ordinal(r.position)}</b><span class="dot" style="background:${r.player.color}"></span>${esc(r.player.name)}
+  $('resList').innerHTML = list.map(r => `<li><b>${ordinal(r.position)}</b><span class="emo">${emoji(r.player.character)}</span>${esc(r.player.name)}${r.player.bot ? ' 🤖' : ''}
     <span class="t">${r.lap.finished ? fmtTime(r.lap.finishTime) : 'abandon'}</span></li>`).join('');
+  $('resRecord').textContent = '';
+  const out = await recordResult(game.def.id, list.map(r => ({
+    token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
+    time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || r.player === kb,
+  })));
+  const msgs = [];
+  if (out.newRecord) msgs.push(`🏆 Nouveau record du circuit : ${esc(out.newRecord.name)} en ${fmtTime(out.newRecord.time)} !`);
+  if (out.newBestLap) msgs.push(`⚡ Meilleur tour : ${esc(out.newBestLap.name)} en ${fmtTime(out.newBestLap.bestLap)}`);
+  $('resRecord').innerHTML = msgs.join('<br>');
+  showRecord();
+}
+async function showRecord() {
+  const rec = await getRecord(game.def.id);
+  $('record').textContent = rec?.bestTime ? `🏆 Record ${game.def.name} : ${fmtTime(rec.bestTime.time)} par ${rec.bestTime.name} ${emoji(rec.bestTime.character)}` : `Circuit ${game.def.name} · pas encore de record`;
 }
 
 function updateHud() {
@@ -192,7 +272,7 @@ setInterval(() => {
     const r = game.racers.get(p.id);
     host.send(p.connId, {
       t: MSG.STATE, phase: game.phase, leader: room.leader === p, players: game.racers.size,
-      pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: CONFIG.race.laps, finished: !!r?.lap?.finished,
+      character: p.character, pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: CONFIG.race.laps, finished: !!r?.lap?.finished,
     });
     const el = document.querySelector(`[data-rtt="${p.id}"]`);
     if (el && p.rtt != null) el.textContent = p.rtt + ' ms';
@@ -214,7 +294,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('pointerdown', keepAwake, { once: true });
 keepAwake();
 
+const savedBots = await getSetting('bots', null);
+if (savedBots) { botCount = savedBots.count; botLevel = savedBots.level; }
 playersChanged();
+showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);

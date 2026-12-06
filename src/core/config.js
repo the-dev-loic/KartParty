@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.3.0',
+  version: '0.4.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -10,6 +10,7 @@ export const CONFIG = {
     pingEveryMs: 1000,
     padTimeoutMs: 8000,               // sans message → joueur considéré absent (place gardée)
     reconnectDelayMs: 1500,
+    hostSilenceMs: 3000,              // manette : sans nouvelles de l'écran → reconnexion
     // Serveurs ICE. Ajouter un TURN ici si un réseau bloque le pair-à-pair.
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -32,6 +33,14 @@ export const CONFIG = {
     radius: 1.3, bump: 0.6, // chocs entre karts
     drift: { minSpeed: 12, turnBoost: 1.45, grip: 2.2, chargePerSec: 1, levels: [0.8, 1.8], boost: [1.25, 1.4], boostTime: [0.7, 1.1] },
   },
-  race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 7 },
+  bots: {
+    max: 7, defaultCount: 3, defaultLevel: 1,
+    levels: [
+      { name: 'Facile',    lookAhead: 9,  steerGain: 2.2, wander: 0.6, throttle: 0.82, brakeBend: 0.10, cornerSpeed: 0.55, drift: false },
+      { name: 'Moyen',     lookAhead: 10, steerGain: 2.6, wander: 0.4, throttle: 0.93, brakeBend: 0.14, cornerSpeed: 0.70, drift: false },
+      { name: 'Difficile', lookAhead: 11, steerGain: 3.0, wander: 0.2, throttle: 1.00, brakeBend: 0.20, cornerSpeed: 0.85, drift: true },
+    ],
+  },
+  race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

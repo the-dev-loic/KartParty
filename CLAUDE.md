@@ -24,34 +24,41 @@ Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte march
 | `src/net/protocol.js` | Types de messages + `sanitize()` (validation de tout ce qui arrive) |
 | `src/net/transport.js` | **Seule porte réseau** : `createHost(code, handlers)` / `createPad(code, handlers)`. Changer de techno = ne toucher que ce fichier |
 | `src/net/room.js` | Salon : code, joueurs, places, **reconnexion par jeton** (place gardée), chef = 1er connecté |
-| `src/host/main.js` | Hôte : Wake Lock, QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches + Espace), **bouton « Lancer la course » / « Rejouer »** (ou 🎁 du chef, ou Entrée), **HUD par vue** (calques `.view` posés sur les rects de `game.views` ; classement dans le 4e quart si 3 joueurs), bannières par vue, vibrations (mur, choc, tour, arrivée). Une vue par joueur humain connecté (+ clavier) |
+| `src/host/main.js` | Hôte : Wake Lock, QR, liste des joueurs, latences, état 10 Hz, expulsion après 8 s de silence, joueur clavier (flèches + Espace), **bouton « Lancer la course » / « Rejouer »** (ou 🎁 du chef, ou Entrée), **HUD par vue** (calques `.view` posés sur les rects de `game.views` ; classement dans le 4e quart si 3 joueurs), bannières par vue, vibrations (mur, choc, tour, arrivée). Une vue par joueur humain connecté (+ clavier). **Bots** (+/−, niveau, mémorisés) qui prennent les places libres. Records affichés au salon et aux résultats. Outils 📤 partager le lien manette · 📲 installer · ⛶ plein écran · 🔄 recharger : **le code du salon survit au rechargement** (sessionStorage) et les manettes reviennent seules |
 | `src/core/game.js` | Phases `lobby → countdown → race → results`, simulation à pas fixe 60 Hz, grille de départ, chocs entre karts, **écran partagé** (`setViews(ids)` : 1 = plein écran, 2 = haut/bas, 3-4 = quarts ; 1 caméra de poursuite par kart, scissor sur un seul canvas, `pixelRatio` réduit selon le nombre de vues), `views` (rects pour le HUD), `simulateSteps(n)` pour les tests |
 | `src/track/spline.js` | Circuit = Catmull-Rom fermée ré-échantillonnée à 1 m ; `locate(x,z,hint)` → indice, distance, écart latéral |
 | `src/track/builder.js` | Herbe, route + bordures (rubans DoubleSide), damier + arche, arbres sucettes fusionnés (1 appel) |
 | `data/tracks/prairie.json` | Points de contrôle, largeur, couleurs du circuit Prairie |
 | `src/race/kart.js` | Physique arcade (accélération, adhérence, hors-piste, mur invisible qui renvoie) + **dérapage / mini-turbo** (bleu puis orange) + modèle 3D |
+| `src/race/bots.js` | Pilotes ordinateur : visent un point devant sur la piste, trajectoire qui ondule, freinent avant les virages, 3 niveaux (`CONFIG.bots.levels`), `BOT_NAMES` |
+| `src/data/db.js` | **Seule porte vers IndexedDB** (repli en mémoire) : `profiles` (clé = jeton du téléphone : nom, couleur, perso, courses, victoires, podiums), `records` (meilleur temps + meilleur tour par circuit), `history`, `settings` (bots) |
+| `data/characters.json` | 8 animaux originaux (emoji, couleur, type d'oreilles) — partagé hôte/manette |
+| `src/app/pwa.js` | Appli installable : service worker, bouton Installer (aide iPhone), partage natif / copie, recharger en gardant sa place |
+| `sw.js`, `manifest.webmanifest` (écran), `manifest-pad.webmanifest` (manette), `icons/` | PWA : réseau d'abord (délai 3 s), cache en secours |
 | `src/race/ranking.js` | 4 quarts à passer dans l'ordre = 1 tour, progression continue, classement |
 | `src/render/style.js` | `toon()`, `toonColors()`, `mergeColored()` |
 | `src/ui/format.js` | Format du chrono, « 1er/2e » |
-| `src/pad/main.js` | Manette : écran Rejoindre (**choix Inclinaison / Boutons**, permission iOS demandée dans le tap Rejoindre), boutons multi-touch, volant affiché, réglages ⚙️ (sensibilité, inverser, gaz auto), envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
+| `src/pad/main.js` | Manette : écran Rejoindre (**choix du personnage** et Inclinaison / Boutons, permission iOS demandée dans le tap Rejoindre ou au 1er toucher après rechargement), outils 📤 🔄 ⚙️ **toujours visibles, même avant de rejoindre**, panneau salon (personnage, « Lancer » pour le chef, « Essayer de rouler » — sinon on ne roule pas dans le menu), panneau résultats (« Rejouer » pour le chef), réglages (sensibilité + volant de test, inverser, gaz auto, vibrations, installer, quitter), **reconnexion si l'écran se tait 3 s**, envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
 | `src/pad/orientation.js` | Paysage forcé (rotation de `#app` si portrait). Tout l'UI de la manette vit dans `#app` |
 | `src/pad/tilt.js` | Volant par inclinaison : angle = atan2(gy·côté, abs(gx)) sur la gravité `devicemotion` (signes iOS/Android opposés mais le produit est identique), côté suivi en continu, zéro = tenu droit (🎯 Recentrer le change), zone morte + courbe, `_simulate(gx,gy)` pour les tests |
 | `styles/host.css`, `styles/pad.css` | Styles « gommes » |
 | `tests/v01.test.mjs` + `tests/mock-peer.js` | Test headless avec un **faux PeerJS** (BroadcastChannel) |
 
-## Protocole (v1)
+## Protocole (v2)
 ```
-pad→host join{v,token,name,color} · in{s,g,b,d,i,seq} · menu{action} · ping{ts} · rtt{ms}
-host→pad welcome{playerId,token,slot,color,name,reconnected} · full · pong{ts} · state{phase,leader,players,...} · rumble{ms}
+pad→host join{v,token,name,color,character} · in{s,g,b,d,i,seq} · pick{character} · menu{action:'ok'} (chef : lancer/rejouer) · ping{ts} · rtt{ms}
+host→pad welcome{playerId,token,slot,color,name,character,reconnected} · full · pong{ts} · state{phase,leader,players,character,pos,lap,laps,finished} · rumble{ms}
 ```
 Jeton `kp.token` en localStorage du téléphone → même place après veille/rechargement.
-Autres clés téléphone : `kp.name`, `kp.color`, `kp.room`, `kp.control` (`buttons`|`tilt`, défaut `tilt` sur écran tactile), `kp.sens` (0-100), `kp.invert`, `kp.autoGas`.
+Autres clés téléphone : `kp.name`, `kp.color`, `kp.room`, `kp.control` (`buttons`|`tilt`, défaut `tilt` sur écran tactile), `kp.sens` (0-100), `kp.invert`, `kp.autoGas`, `kp.vibrate`, `kp.character`. sessionStorage : `kp.rejoin` (🔄 manette), `kp.hostCode` (🔄 écran).
 
 ## Tests
 `npm i && npm test` (Chrome dans `/usr/bin/google-chrome`). Vérifie : 4 manettes connectées, commande gaz reçue, ping affiché,
 manette fermée → place gardée → rouverte = même place, paysage forcé, 0 erreur JS.
 `tests/v02.test.mjs` : 3 karts autopilotés finissent 3 tours, classement = ordre d'arrivée, 0 erreur.
 `tests/v03.test.mjs` : sens de l'inclinaison (Android, iOS, inversion, sensibilité, recentrer), 1→4 vues + calques HUD.
+`tests/v04.test.mjs` : personnage choisi/changé, bots +/− et niveau, course avec bots qui finissent, record enregistré, Rejouer depuis le téléphone, 🔄 manette = même place, 🔄 écran = même code + manette revenue.
+Pièges tests : sur une page en arrière-plan, pas de rAF (`waitForFunction` avec `polling`), pas de `page.click` ; enrober les clics manette dans `setTimeout`.
 Perf mesurée (1 vue) : ~32 appels de rendu, ~17 k triangles.
 Pièges : chaque page manette doit avoir son propre localStorage (le test préfixe les clés), et l'hôte doit être au premier plan (sinon les minuteries sont ralenties).
 

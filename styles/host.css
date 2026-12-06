@@ -88,3 +88,29 @@ h1 span { color: #4cc9f0; }
 @media (max-width: 700px), (max-height: 500px) {
   .view .who, .view .vlap { font-size: 13px; } .view .vpos b { font-size: 28px !important; } .chip.time { font-size: 14px; }
 }
+
+/* v0.4 : bots, records, personnages */
+.bots { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; margin: 6px 0; }
+.mini { font: inherit; font-weight: 900; border: 0; border-radius: 12px; width: 34px; height: 34px; background: #4cc9f0; color: #fff; box-shadow: 0 4px 0 #2a8fb0; cursor: pointer; font-size: 18px; }
+.mini.wide { width: auto; padding: 0 12px; background: #b388ff; box-shadow: 0 4px 0 #7b52c7; font-size: 14px; }
+.mini:active { transform: translateY(3px); box-shadow: none; }
+#botCount { min-width: 18px; font-size: 20px; }
+.record { font-size: 13px; margin: 4px 0; color: #6a4c93; font-weight: 700; }
+#players .emo, #resList .emo { font-size: 22px; }
+#players li.bot { background: #f4f4f8; }
+
+/* v0.4 : outils de l'appli */
+#tools { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 10; }
+.tool { font-size: 20px; width: 44px; height: 44px; border: 0; border-radius: 14px; background: #fffaf2; box-shadow: 0 4px 0 rgba(0,0,0,.15); cursor: pointer; }
+.tool:active { transform: translateY(3px); box-shadow: none; }
+body.racing #tools { opacity: .35; transform: scale(.8); transform-origin: top right; }
+.toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2b2d42; color: #fff; padding: 10px 18px; border-radius: 16px; font-weight: 700; z-index: 30; max-width: 90%; text-align: center; }
+@media (max-width: 700px), (max-height: 500px) { .tool { width: 36px; height: 36px; font-size: 16px; } }
+
+.botfaces { font-size: 20px; min-height: 0; letter-spacing: 2px; }
+#players { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+#players li { padding: 5px 8px; gap: 6px; font-size: 14px; }
+#players .meta { font-size: 10px; }
+#lobby { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#lobby > * { flex: none; }
+@media (max-height: 760px) { #qr svg { width: 160px; height: 160px; } #code { font-size: 42px; } h1 { font-size: 28px; margin-bottom: 4px; } }
