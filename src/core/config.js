@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.6.0',
+  version: '0.7.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -49,6 +49,8 @@ export const CONFIG = {
     botUseDelay: [1.2, 4],
   },
   ghost: { hz: 10 },
+  speedClasses: { '50cc': 0.78, '100cc': 1, '150cc': 1.2 },
+  assist: { lookAhead: 12, gain: 2.4, blend: 0.65 }, // aide au pilotage (mode enfant / réglage manette)
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
   tracks: ['prairie', 'plage', 'chateau'],
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },

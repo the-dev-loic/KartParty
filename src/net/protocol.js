@@ -5,7 +5,7 @@ export const MSG = {
   JOIN: 'join',       // pad → host  { v, token, name, color }
   WELCOME: 'welcome', // host → pad  { playerId, slot, color, name, leader }
   FULL: 'full',       // host → pad  salon plein
-  IN: 'in',           // pad → host  { s, g, b, d, i, seq }
+  IN: 'in',           // pad → host  { s, g, b, d, i, a (aide au pilotage), seq }
   MENU: 'menu',       // pad → host  { action }  (ok = lancer / rejouer, pour le chef)
   PICK: 'pick',       // pad → host  { character }
   PING: 'ping',       // pad → host  { ts }
@@ -33,7 +33,7 @@ export function sanitize(msg) {
     case MSG.PICK:
       return /^[a-z]{1,16}$/.test(msg.character) ? { t: MSG.PICK, character: msg.character } : null;
     case MSG.IN:
-      return { t: MSG.IN, s: clamp(msg.s, -1, 1), g: bit(msg.g), b: bit(msg.b), d: bit(msg.d), i: bit(msg.i), seq: msg.seq | 0 };
+      return { t: MSG.IN, s: clamp(msg.s, -1, 1), g: bit(msg.g), b: bit(msg.b), d: bit(msg.d), i: bit(msg.i), a: bit(msg.a), seq: msg.seq | 0 };
     case MSG.MENU:
       return ['up', 'down', 'left', 'right', 'ok', 'back'].includes(msg.action) ? { t: MSG.MENU, action: msg.action } : null;
     case MSG.PING: case MSG.PONG:

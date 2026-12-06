@@ -28,6 +28,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
   }
 
   // ---------- Projectiles / objets posés ----------
+  let enabled = true;
   const things = []; // { kind, x, z, vx, vz, mesh, life, owner, target, idx }
   const bananaGeo = new THREE.CapsuleGeometry(0.35, 0.8, 4, 8); bananaGeo.rotateZ(Math.PI / 2.6);
   const shellGeo = new THREE.SphereGeometry(0.7, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -93,6 +94,8 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
     const list = [...racers.values()];
     // boîtes
     for (const b of boxes) {
+      b.mesh.visible = enabled && b.respawn <= 0;
+      if (!enabled) continue;
       if (b.respawn > 0) { b.respawn -= dt; b.mesh.visible = b.respawn <= 0; continue; }
       b.mesh.rotation.y += dt * 1.8; b.mesh.rotation.x = Math.sin(b.mesh.rotation.y) * 0.3;
       if (!racing) continue;
@@ -109,7 +112,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
       const k = r.kart;
       if (k.rolling > 0) { k.rolling -= dt; if (k.rolling <= 0) { k.item = k.rollResult; onEvent?.('got', r, k.item); } }
       for (const key of ['star', 'shield', 'shock']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
-      k.topMul = (1 + k.coins * I.coinSpeedBonus) * (k.star > 0 ? I.starMul : 1) * (k.shock > 0 ? I.shockMul : 1);
+      k.topMul = (k.classMul || 1) * (1 + k.coins * I.coinSpeedBonus) * (k.star > 0 ? I.starMul : 1) * (k.shock > 0 ? I.shockMul : 1);
       // étoile : on renverse ceux qu'on touche
       if (k.star > 0) for (const o of list) if (o !== r && (o.kart.x - k.x) ** 2 + (o.kart.z - k.z) ** 2 < 6 && o.kart.spin <= 0) hit(o, r);
     }
@@ -150,5 +153,6 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
   function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } for (const r of racers.values()) resetKart(r.kart); }
 
   function dispose() { scene.remove(group); }
-  return { update, use, reset, resetKart, roll, hit, dispose, get things() { return things; }, boxes, data };
+  function setEnabled(v) { enabled = !!v; for (const b of boxes) b.mesh.visible = enabled && b.respawn <= 0; if (!enabled) for (const th of [...things]) remove(th); }
+  return { update, use, reset, resetKart, roll, hit, dispose, setEnabled, get enabled() { return enabled; }, get things() { return things; }, boxes, data };
 }

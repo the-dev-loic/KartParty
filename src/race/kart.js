@@ -67,7 +67,7 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   }
   const boosting = k.boost > 0;
   if (boosting) k.boost -= dt; else k.boostMul = 1;
-  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) ? K.offroadMax : 1) * k.boostMul * (k.topMul || 1);
+  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? K.offroadMax : 1) * k.boostMul * (k.topMul || 1);
 
   // Accélération / freinage
   if (boosting) fwd += K.accel * 2 * dt;

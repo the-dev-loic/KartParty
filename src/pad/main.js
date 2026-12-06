@@ -215,6 +215,8 @@ $('invert').checked = store.get('invert') === '1'; setInvert($('invert').checked
 $('invert').addEventListener('change', e => { setInvert(e.target.checked); store.set('invert', e.target.checked ? '1' : '0'); });
 $('autoGas').checked = autoGas;
 $('autoGas').addEventListener('change', e => { autoGas = e.target.checked; store.set('autoGas', autoGas ? '1' : '0'); });
+$('assist').checked = store.get('assist') === '1';
+$('assist').addEventListener('change', e => store.set('assist', e.target.checked ? '1' : '0'));
 $('vibrate').checked = store.get('vibrate') !== '0';
 $('vibrate').addEventListener('change', e => store.set('vibrate', e.target.checked ? '1' : '0'));
 applyControl();
@@ -230,7 +232,7 @@ setInterval(() => {
   if (!net?.isOpen() || !me) return;
   const blocked = phase === 'lobby' && !tryDriving; // dans le menu, on ne roule pas
   const g = !blocked && (held.g || (autoGas && !held.b && phase === 'race')) ? 1 : 0;
-  net.send({ t: MSG.IN, s: blocked ? 0 : Math.round(s * 100) / 100, g, b: blocked ? 0 : held.b, d: blocked ? 0 : held.d, i: held.i, seq: ++seq });
+  net.send({ t: MSG.IN, s: blocked ? 0 : Math.round(s * 100) / 100, g, b: blocked ? 0 : held.b, d: blocked ? 0 : held.d, i: held.i, a: $('assist').checked ? 1 : 0, seq: ++seq });
 }, 1000 / CONFIG.net.inputHz);
 
 setInterval(() => { if (net?.isOpen() && me) net.send({ t: MSG.PING, ts: performance.now() }); }, CONFIG.net.pingEveryMs);

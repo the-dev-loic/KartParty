@@ -35,6 +35,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     hemi.groundColor.set(def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
+    items.setEnabled(opts.items);
     for (const r of racers.values()) placeOnGrid(r);
     if (phase !== 'lobby') setPhase('lobby');
     return def;
@@ -45,6 +46,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   let viewIds = [];          // karts qui ont une vue, dans l'ordre (max 4)
   let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0, laps = CONFIG.race.laps;
   let ghost = null; // { frames, mesh }
+  const opts = { speedMul: 1, items: true, kid: false, ghost: true };
   await loadTrack('prairie');
 
   function setPhase(p) { phase = p; phaseTime = 0; onPhase?.(p); }
@@ -62,7 +64,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const g = gridPosition(r.player.slot);
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
-    items.resetKart(r.kart); r.prevUse = 0; r.botUseAt = 0; r.trace = [];
+    items.resetKart(r.kart); r.kart.classMul = opts.speedMul; r.prevUse = 0; r.botUseAt = 0; r.trace = [];
     r.cam.snap = true;
     updateKartMesh(r.mesh, r.kart, 0);
   }
@@ -104,7 +106,9 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     for (const r of racers.values()) {
       const done = r.lap.finished && phase !== 'lobby';
       const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.brain ? (phase === 'lobby' ? { s: 0, g: 0, b: 0, d: 0 } : botInput(r.brain, r.kart, sp, dt)) : r.player.input;
-      stepKart(r.kart, input, dt, sp, phase === 'countdown');
+      const assisted = !r.brain && !done && (opts.kid || input.a) ? assist(r.kart, input) : input;
+      r.kart.noOffroad = !r.brain && (opts.kid || !!input.a);
+      stepKart(r.kart, assisted, dt, sp, phase === 'countdown');
       // 🎁 : utiliser l'objet (appui, pas maintien)
       if (racing && !done) {
         const press = r.brain ? botWantsItem(r, dt) : (input.i && !r.prevUse);
@@ -125,6 +129,16 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       const all = rank([...racers.values()]);
       if (all.length && (all.every(r => r.lap.finished) || (firstFinish && raceTime - firstFinish > CONFIG.race.endAfterFirstSec))) setPhase('results');
     }
+  }
+
+  // Aide au pilotage : on mélange la direction du joueur avec celle de la piste (il ne peut presque plus sortir).
+  function assist(k, input) {
+    const A = CONFIG.assist, i = (k.trackIndex + Math.round(A.lookAhead / sp.step)) % sp.N, p = sp.pts[i];
+    let d = Math.atan2(-(p[0] - k.x), -(p[1] - k.z)) - k.heading;
+    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    const auto = Math.max(-1, Math.min(1, -d * A.gain));
+    const s = Math.max(-1, Math.min(1, input.s * (1 - A.blend) + auto * A.blend + input.s * 0.35));
+    return { ...input, s };
   }
 
   // Les bots gardent leur objet un petit moment puis s'en servent.
@@ -218,6 +232,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   }
   function updateGhost() {
     if (!ghost) return;
+    if (!opts.ghost) { ghost.mesh.visible = false; return; }
     const f = ghost.frames, t = raceTime * CONFIG.ghost.hz, i = Math.floor(t);
     ghost.mesh.visible = (phase === 'race' || phase === 'countdown') && i < f.length - 1;
     if (!ghost.mesh.visible) return;
@@ -249,6 +264,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
     setGhost, get hasGhost() { return !!ghost; },
     setLaps(n) { laps = n; }, get laps() { return laps; },
+    setOptions(o) { Object.assign(opts, o); items?.setEnabled(opts.items); for (const r of racers.values()) r.kart.classMul = opts.speedMul; },
+    get options() { return { ...opts }; },
     loadTrack, get track() { return sp; }, get def() { return def; }, renderer, characters, get items() { return items; }, scene,
   };
 }

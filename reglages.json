@@ -1,0 +1,10 @@
+{
+  "_aide": "Réglages par défaut de l'écran. Ils sont modifiables dans le jeu (⚙️ sur l'écran) ; ce fichier ne sert qu'au premier lancement.",
+  "tours": 3,
+  "vitesse": "100cc",
+  "objets": true,
+  "modeEnfant": false,
+  "fantome": true,
+  "musique": 45,
+  "effets": 80
+}

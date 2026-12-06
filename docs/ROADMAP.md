@@ -46,7 +46,12 @@
 - Choix du circuit et du mode sur l'écran : 🏁 Course ou 🏆 **Grand Prix** (3 courses, points, podium)
 - **Fantôme** du record : kart transparent qui rejoue le meilleur temps du circuit
 
+### v0.7 — Finition
+- **Sons et musique** synthétisés (décompte, objets, chocs, turbo, tours, arrivée, moteur, une musique par circuit)
+- **Réglages de l'écran** ⚙️ : tours (1-5), vitesse 50/100/150cc, objets oui/non, **mode enfant**, fantôme, volumes ; valeurs de départ dans `reglages.json`
+- **Aide au pilotage** : pour tous (mode enfant) ou par téléphone (⚙️ de la manette)
+- Salon réorganisé : QR + joueurs à gauche, choix de la course à droite
+
 ## À faire
-1. **v0.7 — Finition** : sons, musique, mode enfant, `admin.html`
-2. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
-3. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+1. **v0.8 — Ma ville (OpenStreetMap)** : voir `docs/PROMPT-KART.md` §7
+2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

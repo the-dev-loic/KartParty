@@ -7,6 +7,7 @@ import { Room, makeRoomCode } from '../net/room.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
 import { BOT_NAMES } from '../race/bots.js';
+import { unlock, sfx, setEngine, playMusic, stopMusic, setVolumes } from '../audio/sfx.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
 import { saveProfile, recordResult, getRecord, getSetting, setSetting, saveGhost, getGhost } from '../data/db.js';
 
@@ -57,6 +58,7 @@ function handle(connId, m) {
     const p = res.player;
     host.send(connId, { t: MSG.WELCOME, v: PROTOCOL_VERSION, playerId: p.id, token: p.token, slot: p.slot, color: p.color, name: p.name, character: p.character, reconnected: res.reconnected });
     saveProfile(p);
+    if (!res.reconnected) sfx.join();
     playersChanged();
     return;
   }
@@ -167,6 +169,37 @@ function buildViews() {
 }
 const viewEl = id => document.querySelector(`.view[data-id="${CSS.escape(id)}"]`);
 
+// ---------- Réglages de l'écran (reglages.json = valeurs de départ, puis IndexedDB) ----------
+let settings = { tours: 3, vitesse: '100cc', objets: true, modeEnfant: false, fantome: true, musique: 45, effets: 80 };
+async function loadSettings() {
+  try { const r = await (await fetch('reglages.json', { cache: 'no-cache' })).json(); for (const k of Object.keys(settings)) if (k in r) settings[k] = r[k]; } catch {}
+  settings = { ...settings, ...(await getSetting('host', {})) };
+  applySettings();
+}
+function applySettings() {
+  game.setLaps(settings.tours);
+  game.setOptions({ speedMul: CONFIG.speedClasses[settings.vitesse] || 1, items: settings.objets, kid: settings.modeEnfant, ghost: settings.fantome });
+  setVolumes({ music: settings.musique / 100, sfx: settings.effets / 100 });
+  renderSettings(); buildViews();
+}
+function saveSettings() { setSetting('host', settings); applySettings(); }
+function renderSettings() {
+  $('setLaps').innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-v="${n}" class="${n === settings.tours ? 'sel' : ''}">${n}</button>`).join('');
+  $('setSpeed').innerHTML = Object.keys(CONFIG.speedClasses).map(c => `<button data-v="${c}" class="${c === settings.vitesse ? 'sel' : ''}">${c}</button>`).join('');
+  $('setItems').checked = settings.objets; $('setKid').checked = settings.modeEnfant; $('setGhost').checked = settings.fantome;
+  $('setMusic').value = settings.musique; $('setSfx').value = settings.effets;
+}
+$('setLaps').addEventListener('click', e => { const v = e.target.dataset.v; if (v && game.phase === 'lobby') { settings.tours = +v; saveSettings(); } });
+$('setSpeed').addEventListener('click', e => { const v = e.target.dataset.v; if (v && game.phase === 'lobby') { settings.vitesse = v; saveSettings(); } });
+for (const [id, key] of [['setItems', 'objets'], ['setKid', 'modeEnfant'], ['setGhost', 'fantome']]) $(id).addEventListener('change', e => { settings[key] = e.target.checked; saveSettings(); });
+for (const [id, key] of [['setMusic', 'musique'], ['setSfx', 'effets']]) $(id).addEventListener('input', e => { settings[key] = +e.target.value; saveSettings(); });
+$('settingsBtn').addEventListener('click', () => { unlock(); $('hostSettings').classList.remove('hidden'); });
+$('settingsClose').addEventListener('click', () => $('hostSettings').classList.add('hidden'));
+
+// Son : le navigateur veut un geste avant de jouer
+addEventListener('pointerdown', () => { unlock(); if (game.phase === 'lobby') playMusic('lobby'); }, { capture: true });
+addEventListener('keydown', () => { unlock(); if (game.phase === 'lobby') playMusic('lobby'); }, { capture: true });
+
 // ---------- Circuits et modes ----------
 const trackDefs = {};
 let mode = 'race', trackId = 'prairie', gp = null; // gp = { index, tracks, points: Map(id → {name, character, pts}) }
@@ -225,16 +258,23 @@ async function hostAction() {
 function onPhase(phase) {
   document.body.classList.toggle('racing', phase === 'race' || phase === 'countdown');
   $('lobby').classList.toggle('hidden', phase !== 'lobby');
+  document.body.classList.toggle('lobby', phase === 'lobby');
   $('hud').classList.toggle('hidden', phase === 'lobby' || phase === 'results');
   $('views').classList.toggle('lobby', phase === 'lobby');
   $('results').classList.toggle('hidden', phase !== 'results');
   $('count').classList.toggle('hidden', phase !== 'countdown');
-  if (phase === 'race') for (const { racer } of game.views) viewBanner(racer, 'Partez ! 🏁', 900);
+  if (phase === 'race') { for (const { racer } of game.views) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
+  if (phase === 'lobby') playMusic('lobby');
+  if (phase === 'results') { stopMusic(); sfx.finish(); }
+  if (phase !== 'race') setEngine(0, false);
   if (phase === 'results') showResults();
 }
 
 function onEvent(ev, r) {
   const p = r.player;
+  const seen = game.views.some(v => v.racer === r); // sons seulement pour les joueurs à l'écran
+  if (seen) ({ wall: sfx.wall, bump: sfx.bump, box: sfx.box, got: sfx.got, hit: sfx.hit, shock: sfx.shock, shield: sfx.shield, lap: sfx.lap })[ev]?.();
+  if (seen && ev === 'use') ({ turbo: sfx.boost, etoile: sfx.star, pieces: sfx.coin })[arguments[2]]?.() ?? sfx.use();
   if (ev === 'wall') rumble(p, 60);
   if (ev === 'bump') rumble(p, 80);
   if (ev === 'box') rumble(p, 30);
@@ -306,7 +346,8 @@ const itemEmoji = id => game.items.data.items[id]?.emoji || '';
 const ROLL = ['🍄', '🍌', '🟢', '🔴', '⚡', '⭐', '🛡️', '🪙'];
 function updateHud() {
   const ph = game.phase;
-  if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); $('count').textContent = n > 0 ? n : 'GO'; }
+  if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); const txt = n > 0 ? n : 'GO'; if ($('count').textContent !== String(txt)) { $('count').textContent = txt; if (n > 0) sfx.count(); } }
+  if (ph === 'race') { const hs = game.views.map(v => Math.max(0, v.racer.kart.speed) / CONFIG.kart.maxSpeed); setEngine(hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 0, hs.length > 0); }
   if (ph !== 'race' && ph !== 'countdown') return;
   const all = [...game.racers.values()].sort((a, b) => a.position - b.position);
   $('hTime').textContent = fmtTime(game.raceTime);
@@ -356,6 +397,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('pointerdown', keepAwake, { once: true });
 keepAwake();
 
+await loadSettings();
 await loadTrackList();
 game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);
@@ -365,4 +407,4 @@ showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, playersChanged, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests

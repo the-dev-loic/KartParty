@@ -20,9 +20,24 @@
     <button id="shareBtn" class="tool" title="Partager le lien de la manette">📤</button>
     <button id="installBtn" class="tool" title="Installer l'appli">📲</button>
     <button id="fsBtn" class="tool" title="Plein écran">⛶</button>
+    <button id="settingsBtn" class="tool" title="Réglages">⚙️</button>
     <button id="reloadBtn" class="tool" title="Recharger (le salon et les joueurs restent)">🔄</button>
   </nav>
   <div id="toast" class="toast hidden"></div>
+  <div id="hostSettings" class="modal hidden">
+    <div class="card">
+      <h2>Réglages ⚙️</h2>
+      <label>Tours <span class="seg" id="setLaps"></span></label>
+      <label>Vitesse <span class="seg" id="setSpeed"></span></label>
+      <label class="check"><input id="setItems" type="checkbox"> Objets 🎁</label>
+      <label class="check"><input id="setKid" type="checkbox"> Mode enfant 🧸 <small>(le kart suit la route, pas de ralentissement dans l'herbe)</small></label>
+      <label class="check"><input id="setGhost" type="checkbox"> Fantôme du record 👻</label>
+      <label class="slider">Musique 🎵 <input id="setMusic" type="range" min="0" max="100"></label>
+      <label class="slider">Effets 🔊 <input id="setSfx" type="range" min="0" max="100"></label>
+      <p class="small">Pour un seul joueur, l'aide au pilotage se règle aussi sur son téléphone (⚙️).</p>
+      <button id="settingsClose" class="gum">OK</button>
+    </div>
+  </div>
   <aside id="lobby">
     <h1>Kart <span>Party</span></h1>
     <div id="qr" aria-label="QR code pour rejoindre"></div>
@@ -30,6 +45,9 @@
     <div id="code" title="Code du salon">····</div>
     <p id="status" class="status">Connexion au réseau…</p>
     <ul id="players"></ul>
+    <p class="small">Test sans téléphone : flèches + Espace (dérapage) · <span id="version"></span></p>
+  </aside>
+  <aside id="setup">
     <div class="modes" id="modes">
       <button data-mode="race" class="sel">🏁 Course</button>
       <button data-mode="gp">🏆 Grand Prix</button>
@@ -44,7 +62,6 @@
     <p id="record" class="record"></p>
     <button id="startBtn" class="gum big" disabled>Lancer la course 🏁</button>
     <p id="startHint" class="small">ou Entrée au clavier</p>
-    <p class="small">Test sans téléphone : flèches + Espace (dérapage) · <span id="version"></span></p>
   </aside>
   <div id="hud" class="hidden">
     <div id="views"></div>
