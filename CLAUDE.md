@@ -42,7 +42,9 @@ Test local : `python3 -m http.server` → `http://localhost:8000` (l'hôte march
 | `src/audio/sfx.js` | **Sons synthétisés WebAudio** (aucun fichier) : `unlock()` au 1er geste, `sfx.*` (décompte, départ, boîte, objet, turbo, choc, éclair, étoile, tour, arrivée…), moteur qui suit la vitesse moyenne des vues, `playMusic(thème)` (petite boucle par circuit + salon), `setVolumes` |
 | `reglages.json` | Réglages de départ de l'écran (tours, vitesse 50/100/150cc, objets, mode enfant, fantôme, volumes) ; ensuite modifiés dans ⚙️ et gardés en IndexedDB (`settings.host`) |
 | `src/race/ranking.js` | 4 quarts à passer dans l'ordre = 1 tour, progression continue, classement |
-| `src/render/style.js` | `toon()`, `toonColors()`, `mergeColored()` |
+| `src/render/style.js` | `toon()`, `toonColors()`, `mergeColored()`, **`withOutline(mesh)`** (contour BD : même géométrie gonflée le long des normales, faces arrière, 1 matériau partagé), `blobShadow(r)` (ombre ronde douce) |
+| `src/render/sky.js` | Dôme de ciel en dégradé (rayon 300 < far 400 de la caméra !) qui suit chaque caméra + 22 nuages fusionnés qui tournent doucement ; `setColors(couleur du thème)` |
+| `src/render/particles.js` | **Particules** : 1 seul `Points` (900 max, shader rond), `emit(x,y,z,{vx,vy,vz,spread,color,size,life,gravity,growth,count})`, taille adaptée à la hauteur de chaque vue. Utilisé par `game.emitEffects` : poussière hors piste, fumée de dérapage, flammes du turbo, étoiles quand touché, confettis à l'arrivée |
 | `src/ui/format.js` | Format du chrono, « 1er/2e » |
 | `src/pad/main.js` | Manette : écran Rejoindre (**choix du personnage** et Inclinaison / Boutons, permission iOS demandée dans le tap Rejoindre ou au 1er toucher après rechargement), outils 📤 🔄 ⚙️ **toujours visibles, même avant de rejoindre**, panneau salon (personnage, « Essayer de rouler » — sinon on ne roule pas dans le menu ; **aucun bouton de lancement : seul l'écran lance**), panneau résultats, **🎁 affiche l'objet tenu** (🎲 pendant le tirage), réglages (sensibilité + volant de test, inverser, gaz auto, **aide au pilotage**, vibrations, installer, quitter), **reconnexion si l'écran se tait 3 s**, envoi 60 Hz, ping, reconnexion au retour de veille, Wake Lock |
 | `src/pad/orientation.js` | Paysage forcé (rotation de `#app` si portrait). Tout l'UI de la manette vit dans `#app` |
@@ -67,7 +69,7 @@ manette fermée → place gardée → rouverte = même place, paysage forcé, 0 
 `tests/v05.test.mjs` : chaque objet (turbo, banane, bouclier qui bloque, verte qui touche, étoile, éclair, pièces, rattrapage), course de 5 bots qui ramassent/utilisent, objet affiché sur le téléphone.
 `tests/v06.test.mjs` : rendu Plage/Château, Grand Prix complet (ordre, points, fin), fantôme présent après un record.
 `tests/v07.test.mjs` : objets coupés, mode enfant (finit 1 tour sans toucher la direction, reste sur la piste), 50cc < 150cc, sons sans erreur.
-Perf mesurée (1 vue, 4 karts) : Prairie ~32 appels, Château ~34 appels / ~38 k triangles.
+Perf mesurée (1 vue, 4 karts, v1.2 avec contours + ciel + particules) : ~63 appels de rendu, ~66 k triangles.
 Pièges tests : sur une page en arrière-plan, pas de rAF (`waitForFunction` avec `polling`), pas de `page.click` ; enrober les clics manette dans `setTimeout`.
 Pièges : chaque page manette doit avoir son propre localStorage (le test préfixe les clés), et l'hôte doit être au premier plan (sinon les minuteries sont ralenties).
 

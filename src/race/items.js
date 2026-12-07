@@ -2,7 +2,7 @@
 // Tout tourne sur l'hôte. Chaque kart a : item, rolling, spin, star, shield, shock, coins.
 import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
-import { toon } from '../render/style.js';
+import { toon, toonColors, mergeColored, withOutline } from '../render/style.js';
 
 export function createItems(scene, sp, data, { onEvent } = {}) {
   const I = CONFIG.items;
@@ -30,11 +30,27 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
   // ---------- Projectiles / objets posés ----------
   let enabled = true;
   const things = []; // { kind, x, z, vx, vz, mesh, life, owner, target, idx }
-  const bananaGeo = new THREE.CapsuleGeometry(0.35, 0.8, 4, 8); bananaGeo.rotateZ(Math.PI / 2.6);
-  const shellGeo = new THREE.SphereGeometry(0.7, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const mats = { banane: toon('#ffd23f'), verte: toon('#7bd389'), rouge: toon('#ff5d73') };
+  // Banane : un arc épais avec deux bouts bruns ; carapaces : dôme à motif + bord blanc.
+  const arc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.7, 0.55, 0), new THREE.Vector3(0, -0.15, 0), new THREE.Vector3(0.7, 0.55, 0));
+  const bananaGeo = mergeColored([
+    { geometry: new THREE.TubeGeometry(arc, 12, 0.26, 8), color: '#ffd23f' },
+    { geometry: new THREE.SphereGeometry(0.12, 6, 4).translate(-0.72, 0.58, 0), color: '#7a5236' },
+    { geometry: new THREE.SphereGeometry(0.12, 6, 4).translate(0.72, 0.58, 0), color: '#7a5236' },
+  ]);
+  const shell = (c, spikes) => {
+    const parts = [
+      { geometry: new THREE.SphereGeometry(0.72, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), color: c },
+      { geometry: new THREE.TorusGeometry(0.72, 0.14, 6, 18).rotateX(Math.PI / 2).translate(0, 0.02, 0), color: '#ffffff' },
+      { geometry: new THREE.CylinderGeometry(0.7, 0.6, 0.2, 14).translate(0, -0.08, 0), color: '#fff1c1' },
+    ];
+    for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; parts.push({ geometry: new THREE.SphereGeometry(0.2, 6, 4).scale(1, 0.5, 1).translate(Math.cos(a) * 0.42, 0.55, Math.sin(a) * 0.42), color: '#ffffff' }); }
+    if (spikes) parts.push({ geometry: new THREE.ConeGeometry(0.14, 0.3, 6).translate(0, 0.82, 0), color: '#ffffff' });
+    return mergeColored(parts);
+  };
+  const geos = { banane: bananaGeo, verte: shell('#5fbf77', false), rouge: shell('#ff5d73', true) };
+  const itemMat = toonColors();
   function spawn(kind, x, z, extra = {}) {
-    const mesh = new THREE.Mesh(kind === 'banane' ? bananaGeo : shellGeo, mats[kind]);
+    const mesh = withOutline(new THREE.Mesh(geos[kind], itemMat));
     mesh.position.set(x, (kind === 'banane' ? 0.5 : 0.2) + (sp.hasRelief ? sp.heightAt(x, z) + 0.35 : 0), z);
     group.add(mesh);
     const th = { kind, x, z, vx: 0, vz: 0, mesh, life: I.life[kind], idx: sp.locate(x, z).i, ...extra };

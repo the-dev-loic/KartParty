@@ -8,6 +8,8 @@ import { createKart, stepKart, makeKartMesh, updateKartMesh } from '../race/kart
 import { createLapState, updateLap, rank } from '../race/ranking.js';
 import { createBrain, botInput } from '../race/bots.js';
 import { createItems } from '../race/items.js';
+import { createSky } from '../render/sky.js';
+import { createParticles, CONFETTI } from '../render/particles.js';
 
 const STEP = 1 / 60;
 
@@ -23,6 +25,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x9ad08a, 1.4); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(30, 60, 20); scene.add(sun);
   const itemData = await (await fetch('data/items.json')).json();
+  const sky = createSky(scene), fx = createParticles(scene);
 
   // Charge un circuit (fichier de data/tracks ou définition déjà construite, ex. « Ma ville »).
   async function loadTrack(source) {
@@ -31,7 +34,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
     items?.dispose();
     def = d; sp = buildSpline(def);
-    scene.background.set(def.theme.sky); scene.fog.color.set(def.theme.sky);
+    sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); fx.clear();
     hemi.groundColor.set(def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
@@ -120,7 +123,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       if (racing) {
         const ev = updateLap(r.lap, r.kart, sp, raceTime, laps);
         if (ev) onEvent?.(ev, r);
-        if (ev === 'finish') r.kart.celebrate = 4;
+        if (ev === 'finish') { r.kart.celebrate = 4; for (let c = 0; c < 6; c++) fx.emit(r.kart.x, (r.kart.y || 0) + 3, r.kart.z, { vy: 9, spread: 5, color: CONFETTI[c], size: 0.45, life: 2.2, gravity: 9, growth: 1, count: 14 }); }
         if (ev === 'finish' && !firstFinish) firstFinish = raceTime;
       }
     }
@@ -203,7 +206,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (!viewIds.length) {
       const p = sp.pts[0];
       overview.aspect = W / H; overview.updateProjectionMatrix();
-      overview.position.set(p[0] + 70, 75, p[1] + 50); overview.lookAt(p[0] + 45, 0, p[1] - 30);
+      overview.position.set(p[0] + 70, 75, p[1] + 50); overview.lookAt(p[0] + 45, 0, p[1] - 30); sky.follow(overview);
       renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
       renderer.render(scene, overview);
       return;
@@ -213,6 +216,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       updateCamera(r, dt);
       const x = Math.round(q.x * W), w = Math.round(q.w * W), h = Math.round(q.h * H), y = Math.round(H - (q.y + q.h) * H);
       r.cam.camera.aspect = w / h; r.cam.camera.updateProjectionMatrix();
+      sky.follow(r.cam.camera); fx.setScale(h * renderer.getPixelRatio());
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       renderer.render(scene, r.cam.camera);
     });
@@ -221,6 +225,20 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       renderer.setViewport(x, 0, W - x, h); renderer.setScissor(x, 0, W - x, h);
       const prev = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0xfffaf2); renderer.clear(); renderer.setClearColor(prev);
     }
+  }
+
+  // Effets cartoon : poussière hors piste, fumée de dérapage, flammes du turbo, étoiles quand on est touché.
+  function emitEffects(r, dt) {
+    const k = r.kart, sp2 = Math.abs(k.speed), y = k.y || 0;
+    if (phase === 'lobby' && sp2 < 1) return;
+    const fx0 = -Math.sin(k.heading), fz0 = -Math.cos(k.heading), rx = -fz0, rz = fx0; // avant / droite
+    const back = (side, d = 1.45) => [k.x - fx0 * d + rx * side, k.z - fz0 * d + rz * side];
+    const chance = p => Math.random() < p * dt * 60;
+    if (k.offroad && sp2 > 6 && chance(0.5)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.3, z, { vy: 1.5, spread: 1, color: '#c8a46e', size: 0.9, life: 0.6, growth: 2.2 }); }
+    if (k.drift && chance(0.6)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.2, z, { vy: 1, spread: 0.8, color: '#f4f4f8', size: 0.8, life: 0.7, growth: 2.5 }); }
+    if (k.boost > 0 && chance(1)) for (const s2 of [-0.32, 0.32]) { const [x, z] = back(s2, 1.95); fx.emit(x, y + 0.62, z, { vx: -fx0 * 6, vz: -fz0 * 6, spread: 0.6, color: Math.random() < 0.5 ? '#ffd23f' : '#ff9f43', size: 0.55, life: 0.3, growth: 0.4 }); }
+    if (k.spin > 0 && chance(0.25)) fx.emit(k.x, y + 2.6, k.z, { vy: 1.5, spread: 2, color: '#ffd23f', size: 0.5, life: 0.6, growth: 1 });
+    if (sp2 > 3 && !k.offroad && chance(0.04)) { const [x, z] = back(0, 2); fx.emit(x, y + 0.5, z, { vy: 0.6, spread: 0.3, color: '#ececf2', size: 0.35, life: 0.5, growth: 2 }); }
   }
 
   // Fantôme : kart transparent qui rejoue le record.
@@ -248,8 +266,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   function frame(dt) {
     acc += Math.min(dt, 0.1);
     while (acc >= STEP) { simulate(STEP); acc -= STEP; }
-    for (const r of racers.values()) updateKartMesh(r.mesh, r.kart, dt, sp);
-    updateGhost();
+    for (const r of racers.values()) { updateKartMesh(r.mesh, r.kart, dt, sp); emitEffects(r, dt); }
+    updateGhost(); sky.update(dt); fx.update(dt);
     render(dt);
   }
 
@@ -269,6 +287,6 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     setLaps(n) { laps = n; }, get laps() { return laps; },
     setOptions(o) { Object.assign(opts, o); items?.setEnabled(opts.items); for (const r of racers.values()) r.kart.classMul = opts.speedMul; },
     get options() { return { ...opts }; },
-    loadTrack, get track() { return sp; }, get def() { return def; }, renderer, characters, get items() { return items; }, scene,
+    fx, loadTrack, get track() { return sp; }, get def() { return def; }, renderer, characters, get items() { return items; }, scene,
   };
 }

@@ -30,3 +30,28 @@ export function mergeColored(parts) {
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return out;
 }
+
+// Contour noir façon BD : on redessine la forme un peu gonflée, faces arrière seulement.
+let outlineMat = null;
+export function outlineMaterial(thickness = 0.045) {
+  if (outlineMat) return outlineMat;
+  outlineMat = new THREE.MeshBasicMaterial({ color: '#2b2d42', side: THREE.BackSide });
+  outlineMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${thickness.toFixed(3)};`); };
+  return outlineMat;
+}
+export function withOutline(mesh) {
+  const o = new THREE.Mesh(mesh.geometry, outlineMaterial());
+  o.raycast = () => {}; mesh.add(o); return mesh;
+}
+// Ombre ronde douce (disque dégradé) à poser sous un objet.
+let shadowTex = null;
+export function blobShadow(radius = 1.6) {
+  if (!shadowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); shadowTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 1;
+  return m;
+}

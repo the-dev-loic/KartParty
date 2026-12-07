@@ -2,7 +2,7 @@
 // Les pièces fixes sont fusionnées (1 appel de rendu pour la carrosserie, 1 pour le pilote,
 // 1 par roue) pour rester fluide avec 8 karts × 4 vues.
 import * as THREE from 'three';
-import { toonColors, mergeColored } from '../render/style.js';
+import { toonColors, mergeColored, withOutline, blobShadow } from '../render/style.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const shade = (hex, l) => '#' + new THREE.Color(hex).offsetHSL(0, 0, l).getHexString();
@@ -91,11 +91,12 @@ export function makeKartModel(color, character) {
   const root = new THREE.Group();
   const bodyMat = toonColors(), driverMat = toonColors(), headMat = toonColors(), wheelMat = toonColors();
   const chassis = new THREE.Group(); root.add(chassis);              // se penche/rebondit
-  const body = new THREE.Mesh(mergeColored(bodyParts(color)), bodyMat); chassis.add(body);
+  root.add(blobShadow(1.7));
+  const body = withOutline(new THREE.Mesh(mergeColored(bodyParts(color)), bodyMat)); chassis.add(body);
   const driver = new THREE.Group(); chassis.add(driver);             // saute de joie à l'arrivée
-  driver.add(new THREE.Mesh(mergeColored(driverParts(color)), driverMat));
+  driver.add(withOutline(new THREE.Mesh(mergeColored(driverParts(color)), driverMat)));
   const head = new THREE.Group(); head.position.set(0, 2.0, 0.3); driver.add(head);
-  head.add(new THREE.Mesh(mergeColored(headParts(character)), headMat));
+  head.add(withOutline(new THREE.Mesh(mergeColored(headParts(character)), headMat)));
   const wheels = [], steer = [];
   const wg = wheelGeometry('#ffd23f');
   for (const [x, z, front] of [[-1.05, -1.05, 1], [1.05, -1.05, 1], [-1.05, 1.05, 0], [1.05, 1.05, 0]]) {

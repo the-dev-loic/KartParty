@@ -86,6 +86,11 @@
 - Karts arrondis (aileron, pare-chocs, pots d'échappement, volant, jantes), pilotes avec corps, bras et grands yeux expressifs
 - Animations : roues qui braquent, tête qui suit les virages, kart qui penche, sauts de joie à l'arrivée
 
+### v1.2 — Ciel, contours et effets
+- Ciel en dégradé avec gros nuages, contours noirs façon BD sur les karts et les objets, ombres douces
+- Poussière dans l'herbe, fumée de dérapage, flammes du turbo, étoiles quand on est touché, confettis à l'arrivée
+- Vraie banane et carapaces à motifs
+
 ## À faire
 1. **Esthétique** (v1.1+) : karts et persos, ciel/lumière/contours, effets, circuits soignés, interface et podium
 2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
