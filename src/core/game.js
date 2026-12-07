@@ -11,6 +11,7 @@ import { createBrain, botInput } from '../race/bots.js';
 import { createItems } from '../race/items.js';
 import { createObstacles } from '../race/obstacles.js';
 import { createSky } from '../render/sky.js';
+import { makeEnvironment, buildGrass, resolveQuality, SUN_DIR } from '../render/quality.js';
 import { createParticles, CONFETTI } from '../render/particles.js';
 import { toonColors, mergeColored, withOutline } from '../render/style.js';
 
@@ -27,7 +28,12 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   scene.background = new THREE.Color(0xbfe9ff);
   scene.fog = new THREE.Fog(0xbfe9ff, 140, 900);
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b5a40, 1.1); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.set(60, 80, -40); scene.add(sun);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.copy(SUN_DIR).multiplyScalar(150); scene.add(sun); scene.add(sun.target);
+  // Ombres portées (qualité haute) : une boîte de ±60 m autour du kart de chaque vue
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -60; sun.shadow.camera.right = sun.shadow.camera.top = 60;
+  sun.shadow.camera.near = 20; sun.shadow.camera.far = 400; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+  let quality = resolveQuality('auto', 1), qualityLevel = 'auto', grass = null;
   const itemData = await (await fetch('data/items.json')).json();
   const sky = createSky(scene), fx = createParticles(scene);
 
@@ -41,6 +47,11 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear();
     hemi.groundColor.set(def.terrain ? '#5a4c36' : def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
+    if (grass) { scene.remove(grass); grass.geometry.dispose(); }
+    grass = buildGrass(sp, def, 9000); if (grass) { grass.receiveShadow = true; scene.add(grass); }
+    scene.environment?.dispose?.();
+    { const top = new THREE.Color(def.theme.sky).offsetHSL(0.01, 0.1, -0.2), hor = new THREE.Color(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.5); scene.environment = makeEnvironment(renderer, top, hor); }
+    applyQuality();
     obstacles = createObstacles(scene, sp, def);
     buildPodium();
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
@@ -85,11 +96,11 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     for (const p of players) {
       let r = racers.get(p.id);
       if (r && (r.charId !== p.character || r.color !== p.color)) { // personnage ou couleur changés : nouveau modèle
-        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
+        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); setKartShadow(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
       }
       if (!r) {
         r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 1300), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
-        scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r);
+        scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r); setKartShadow(r.mesh);
       }
       if (p.bot && !r.brain) r.brain = createBrain(p.bot.level, p.slot + 1);
       if (p.bot) r.brain.L = createBrain(p.bot.level, 0).L;
@@ -218,11 +229,28 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     return [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }].slice(0, n);
   }
 
+  // Qualité : ombres, herbe, finesse de l'image. « auto » suit le nombre de vues (écran partagé = plus léger).
+  function applyQuality() {
+    const q = resolveQuality(qualityLevel, Math.max(1, viewIds.length));
+    const shadowsChanged = q.shadows !== renderer.shadowMap.enabled;
+    quality = q;
+    renderer.shadowMap.enabled = q.shadows; sun.castShadow = q.shadows;
+    if (q.shadows && sun.shadow.mapSize.x !== q.shadowSize) { sun.shadow.mapSize.set(q.shadowSize, q.shadowSize); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    if (shadowsChanged) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    for (const r of racers.values()) setKartShadow(r.mesh);
+    items?.setShadows?.(q.shadows);
+    if (grass) grass.count = Math.round(grass.userData.max * q.grass);
+  }
+  function setKartShadow(mesh) {
+    mesh.traverse(o => { if (o.isMesh) { if (o.userData.blob) o.visible = !quality.shadows; else o.castShadow = quality.shadows; } });
+  }
+
   let rects = [], W = 1, H = 1;
   function resize() {
     W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight);
     const n = Math.min(4, Math.max(1, viewIds.length));
-    renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.view.maxPixelRatio[n - 1]));
+    if (qualityLevel === 'auto' && resolveQuality('auto', n).name !== quality.name) applyQuality();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.view.maxPixelRatio[n - 1], quality.pixelRatio));
     renderer.setSize(W, H, false);
     rects = layout(viewIds.length);
   }
@@ -251,6 +279,11 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       sky.follow(r.cam.camera); fx.setScale(h * renderer.getPixelRatio());
       const cp = r.cam.camera.position;
       for (const o of racers.values()) { const d2 = (o.mesh.position.x - cp.x) ** 2 + (o.mesh.position.z - cp.z) ** 2; o.mesh.visible = o === r || d2 > 20; setKartDetail(o.mesh, d2); } // un kart collé à la caméra masquerait la vue ; détail selon la distance
+      if (quality.shadows) { // le soleil suit le kart de cette vue : ombres nettes autour de lui
+        const k = r.kart, fx0 = -Math.sin(k.heading) * 25, fz0 = -Math.cos(k.heading) * 25, ky = k.y || 0;
+        sun.target.position.set(k.x + fx0, ky, k.z + fz0); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 150);
+        sun.target.updateMatrixWorld();
+      }
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       renderer.render(scene, r.cam.camera);
     });
@@ -392,6 +425,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     for (const r of racers.values()) { r.mesh.visible = true; if (phase === 'results' && r.podium) continue; updateKartMesh(r.mesh, r.kart, dt, sp); emitEffects(r, dt); }
     if (phase === 'results' && podium) placePodium(dt);
     updateGhost(); sky.update(dt); fx.update(dt);
+    for (const t of trackGroup?.userData.water || []) { t.offset.x += dt * 0.012; t.offset.y += dt * 0.007; }
     render(dt);
   }
 
@@ -409,6 +443,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
     setGhost, get hasGhost() { return !!ghost; },
     setLaps(n) { laps = n; }, get laps() { return laps; },
+    setQuality(level) { qualityLevel = level || 'auto'; applyQuality(); resize(); }, get quality() { return { level: qualityLevel, ...quality }; },
     setOptions(o) { Object.assign(opts, o); items?.setEnabled(opts.items); for (const r of racers.values()) r.kart.classMul = opts.speedMul; },
     get options() { return { ...opts }; },
     fx, loadTrack, get track() { return sp; }, get def() { return def; }, renderer, characters, get items() { return items; }, scene,

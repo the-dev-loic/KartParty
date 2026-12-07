@@ -55,6 +55,6 @@ export function blobShadow(radius = 1.6) {
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64); shadowTex = new THREE.CanvasTexture(c);
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 1;
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 1; m.userData.blob = true; // cachée quand les vraies ombres sont actives
   return m;
 }

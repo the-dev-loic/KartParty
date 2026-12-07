@@ -1,13 +1,14 @@
 // Ciel en dégradé (dôme) + gros nuages cartoon qui dérivent doucement.
 import * as THREE from 'three';
 import { mergeColored } from './style.js';
+import { SUN_DIR } from './quality.js';
 
 export function createSky(scene) {
-  const uniforms = { top: { value: new THREE.Color('#5fb8ff') }, horizon: { value: new THREE.Color('#d8f3ff') }, bottom: { value: new THREE.Color('#ffffff') } };
+  const uniforms = { top: { value: new THREE.Color('#5fb8ff') }, horizon: { value: new THREE.Color('#d8f3ff') }, bottom: { value: new THREE.Color('#ffffff') }, sun: { value: SUN_DIR.clone() } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(horizon, top, pow(min(1.0, h * 1.6), 0.7)) : mix(horizon, bottom, min(1.0, -h * 4.0)); gl_FragColor = vec4(c, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sun; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(horizon, top, pow(min(1.0, h * 1.6), 0.7)) : mix(horizon, bottom, min(1.0, -h * 4.0)); float d = max(dot(vP, sun), 0.0); c += vec3(1.0, 0.95, 0.85) * (smoothstep(0.9985, 0.9993, d) * 1.6 + pow(d, 60.0) * 0.35 + pow(d, 6.0) * 0.12); gl_FragColor = vec4(c, 1.0); }', // soleil + halo
   }));
   dome.renderOrder = -1; dome.frustumCulled = false;
   scene.add(dome);

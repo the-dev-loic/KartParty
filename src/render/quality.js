@@ -111,7 +111,7 @@ export function buildGrass(sp, def, count) {
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     m.compose(new THREE.Vector3(x, y - 0.3, z), q, new THREE.Vector3(sc, sc * (0.8 + rnd() * 0.6), sc));
     mesh.setMatrixAt(n, m);
-    mesh.setColorAt(n, c.copy(base).offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.4) * 0.12));
+    mesh.setColorAt(n, c.copy(base).offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, 0.05 + (rnd() - 0.4) * 0.1));
     n++;
   }
   mesh.count = n; mesh.userData.max = n;

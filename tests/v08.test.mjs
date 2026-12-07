@@ -21,7 +21,7 @@ async function open(path, w = 1100, h = 650) {
 
 const host = await open('', 640, 400);
 await host.waitForFunction(() => window.__kp?.code && document.getElementById('status').classList.contains('ok'), { timeout: 30000 });
-await host.evaluate(() => window.__kp.setNetMode('online'));
+await host.evaluate(() => { window.__kp.setNetMode('online'); window.__kp.game.setQuality('basse'); }); // logiciel 3D sans carte graphique : qualité basse pour aller vite
 const code = await host.evaluate(() => window.__kp.code);
 const url = await host.evaluate(() => document.getElementById('url').textContent);
 assert(url.includes('play.html?room=' + code), 'lien en ligne affiché : ' + url);
@@ -29,7 +29,7 @@ assert(url.includes('play.html?room=' + code), 'lien en ligne affiché : ' + url
 const pcs = [];
 for (const name of ['Alice', 'Bob']) {
   const p = await open(`play.html?room=${code}`, 480, 300);
-  await p.waitForFunction(() => window.__kpPlay?.game);
+  await p.waitForFunction(() => window.__kpPlay?.game); await p.evaluate(() => window.__kpPlay.game.setQuality('basse'));
   await p.type('#name', name); await p.evaluate(() => setTimeout(() => document.getElementById('go').click()));
   await p.waitForFunction(() => window.__kpPlay.me && window.__kpPlay.game.racers.size >= 1, { timeout: 20000, polling: 200 });
   pcs.push(p);
@@ -75,7 +75,8 @@ await host.evaluate(() => {
   const { game, room } = window.__kp;
   window.__auto = setInterval(() => { for (const p of room.players) { const r = game.racers.get(p.id); if (!r) continue; const sp = game.track, k = r.kart, q = sp.pts[(k.trackIndex + 14) % sp.N];
     let d = Math.atan2(-(q[0] - k.x), -(q[1] - k.z)) - k.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    p.input = { s: Math.max(-1, Math.min(1, -d * 3)), g: 1, b: 0, d: 0, i: 0, seq: 1e9 }; p.lastSeen = performance.now(); } }, 30);
+    p.input = { s: Math.max(-1, Math.min(1, -d * 3)), g: 1, b: 0, d: 0, i: 0, seq: 1e9 }; p.lastSeen = performance.now(); }
+    if (game.phase === 'race') game.simulateSteps(4); }, 30); // la simulation avance aussi sans attendre les images (rendu logiciel lent ici)
 });
 await host.waitForFunction(() => window.__kp.game.phase === 'results', { timeout: 300000, polling: 500 });
 await pcs[1].waitForFunction(() => window.__kpPlay.game.phase === 'results', { timeout: 10000, polling: 200 });

@@ -127,3 +127,8 @@
 - Obstacles (barils, caisses, rochers, cônes, bottes de foin), rochers qui roulent, bandes d'accélération ; bots et aide au pilotage les évitent.
 - Karts plus rapides (33 m/s au lieu de 26, accélération +30 %) ; l'aide au pilotage freine avant les virages et plafonne à 80 %.
 - Idées : 2e coupe Grand Prix avec les nouveaux circuits, tremplins, ponts.
+
+## v2.4 — Graphismes ✅
+- Vraies ombres, reflets du ciel (carrosseries, casques, eau), asphalte/sol texturés, herbe en touffes, soleil et halo, eau qui ondule, décor découpé en morceaux (moins de calcul).
+- Réglage Graphismes : Auto (haute à 1-2 vues, moyenne à 3-4), Basse, Moyenne, Haute.
+- L'écran affiche l'IP du serveur local (QR et lien sans « localhost »).

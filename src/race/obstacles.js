@@ -40,7 +40,7 @@ export function createObstacles(scene, sp, def) {
   if (statics.length) {
     const parts = [];
     statics.forEach((o, n) => { for (const p of shape(o.k)) { p.geometry.rotateY(o.ang + n * 0.7); p.geometry.translate(o.x, o.y, o.z); parts.push(p); } });
-    group.add(new THREE.Mesh(mergeColored(parts), mat));
+    const sm = new THREE.Mesh(mergeColored(parts), mat); sm.castShadow = sm.receiveShadow = true; group.add(sm);
   }
   // bandes d'accélération : chevrons jaunes lumineux à plat sur la route
   const pads = (def.pads || []).map(o => ({ ...o, ...at(o.i, o.lat) }));
@@ -58,7 +58,7 @@ export function createObstacles(scene, sp, def) {
   }
   // rochers qui roulent : un maillage chacun, déplacé selon le temps de course
   const movers = (def.movers || []).map(o => {
-    const mesh = new THREE.Mesh(mergeColored(shape(o.k)), mat); group.add(mesh);
+    const mesh = new THREE.Mesh(mergeColored(shape(o.k)), mat); mesh.castShadow = true; group.add(mesh);
     return { ...o, ...at(o.i, 0), r: R[o.k], mesh, cx: 0, cz: 0 };
   });
 

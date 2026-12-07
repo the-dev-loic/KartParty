@@ -6,5 +6,6 @@
   "modeEnfant": false,
   "fantome": true,
   "musique": 45,
-  "effets": 80
+  "effets": 80,
+  "graphismes": "auto"
 }

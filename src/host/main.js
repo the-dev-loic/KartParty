@@ -223,16 +223,20 @@ function applySettings() {
   game.setLaps(settings.tours);
   game.setOptions({ speedMul: CONFIG.speedClasses[settings.vitesse] || 1, items: settings.objets, kid: settings.modeEnfant, ghost: settings.fantome });
   setVolumes({ music: settings.musique / 100, sfx: settings.effets / 100 });
+  if (game.quality.level !== (settings.graphismes || 'auto')) game.setQuality(settings.graphismes || 'auto');
   renderSettings(); buildViews();
 }
 function saveSettings() { setSetting('host', settings); applySettings(); }
 function renderSettings() {
   $('setLaps').innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-v="${n}" class="${n === settings.tours ? 'sel' : ''}">${n}</button>`).join('');
   $('setSpeed').innerHTML = Object.keys(CONFIG.speedClasses).map(c => `<button data-v="${c}" class="${c === settings.vitesse ? 'sel' : ''}">${c}</button>`).join('');
+  const QL = { auto: 'Auto', basse: 'Basse', moyenne: 'Moyenne', haute: 'Haute' };
+  $('setQuality').innerHTML = Object.entries(QL).map(([k, n]) => `<button data-v="${k}" class="${k === (settings.graphismes || 'auto') ? 'sel' : ''}" title="${k === 'auto' ? 'Haute avec 1-2 vues, moyenne en écran partagé à 3-4' : ''}">${n}</button>`).join('');
   $('setItems').checked = settings.objets; $('setKid').checked = settings.modeEnfant; $('setGhost').checked = settings.fantome;
   $('setMusic').value = settings.musique; $('setSfx').value = settings.effets;
 }
 $('setLaps').addEventListener('click', e => { const v = e.target.dataset.v; if (v && game.phase === 'lobby') { settings.tours = +v; saveSettings(); } });
+$('setQuality').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { settings.graphismes = v; saveSettings(); } });
 $('setSpeed').addEventListener('click', e => { const v = e.target.dataset.v; if (v && game.phase === 'lobby') { settings.vitesse = v; saveSettings(); } });
 for (const [id, key] of [['setItems', 'objets'], ['setKid', 'modeEnfant'], ['setGhost', 'fantome']]) $(id).addEventListener('change', e => { settings[key] = e.target.checked; saveSettings(); });
 for (const [id, key] of [['setMusic', 'musique'], ['setSfx', 'effets']]) $(id).addEventListener('input', e => { settings[key] = +e.target.value; saveSettings(); });
