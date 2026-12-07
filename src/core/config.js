@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '1.3.0',
+  version: '2.0.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -21,7 +21,7 @@ export const CONFIG = {
   colors: ['#ff5d73', '#4cc9f0', '#ffd23f', '#7bd389', '#b388ff', '#ff9f43', '#f78fb3', '#5eead4'],
   pad: { tiltMaxDeg: 28, tiltMinDeg: 12, tiltMaxDegLimit: 50, deadZone: 0.05, tiltCurve: 1.25, tiltSmoothing: 0.35, tiltSideLock: 6.5 },
   view: { maxPixelRatio: [2, 1.5, 1.25, 1.25] }, // selon le nombre de vues (1, 2, 3, 4)
-  track: { terrainSegments: 90, subdiv: 12, sampleStep: 1, searchRange: 30, curbWidth: 1.2, wallMargin: 3.5, trees: 140, treeMinDist: 6, treeMaxDist: 45 },
+  track: { terrainSegments: 90, worldPad: 380, worldCell: 4.5, worldMaxSeg: 230, subdiv: 12, sampleStep: 1, searchRange: 30, curbWidth: 1.2, wallMargin: 3.5, trees: 140, treeMinDist: 6, treeMaxDist: 45 },
   kart: {
     maxSpeed: 26,        // m/s (~95 km/h)
     accel: 16, brake: 30, reverseMax: 7, coastDrag: 5,

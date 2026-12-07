@@ -9,8 +9,10 @@ function gradient() {
   grad.needsUpdate = true;
   return grad;
 }
-export const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: gradient(), ...extra });
-export const toonColors = () => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradient() });
+// v2 : style réaliste — matériaux physiques (les noms restent pour ne rien casser ailleurs).
+export const toon = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1, ...extra });
+export const toonColors = (extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, ...extra });
+export const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35 });
 
 // Fusionne des pièces { geometry, color } en une seule géométrie à couleurs par sommet (1 appel de rendu).
 export function mergeColored(parts) {
@@ -40,6 +42,7 @@ export function outlineMaterial(thickness = 0.045) {
   return outlineMat;
 }
 export function withOutline(mesh) {
+  return mesh; // plus de contour BD
   const o = new THREE.Mesh(mesh.geometry, outlineMaterial());
   o.raycast = () => {}; mesh.add(o); return mesh;
 }

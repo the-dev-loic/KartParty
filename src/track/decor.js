@@ -82,4 +82,56 @@ export function bonbons(ctx) {
   }
 }
 
-export const DECORS = { prairie, plage, bonbons };
+// ---------- Alpes : sapins, rochers, chalets ----------
+function pine(parts, x, z, s, rng) {
+  const dark = ['#1f4d2b', '#24552f', '#2c5e35', '#1b4426'][Math.floor(rng() * 4)];
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 5), x, 1.1 * s, z, s), color: '#4a3526' });
+  for (let k = 0; k < 3; k++) parts.push({ geometry: tr(new THREE.ConeGeometry(2.3 - k * 0.6, 3.2, 7), x, (2.6 + k * 1.7) * s, z, s, rng() * 3), color: k === 1 ? dark : new THREE.Color(dark).offsetHSL(0, 0, 0.03).getStyle() });
+}
+function rockAt(parts, x, z, s, rng) {
+  const g = new THREE.DodecahedronGeometry(1.4, 0); g.scale(1 + rng(), 0.7 + rng() * 0.5, 1 + rng());
+  parts.push({ geometry: tr(g, x, 0.6 * s, z, s, rng() * 6), color: ['#7d7973', '#6b6862', '#8a857c'][Math.floor(rng() * 3)] });
+}
+function chalet(parts, x, z, s, ry) {
+  const add = (g, c) => parts.push({ geometry: tr(g, x, 0, z, s, ry), color: c });
+  add(new THREE.BoxGeometry(7, 1.2, 6).translate(0, 0.6, 0), '#8e8a83');           // socle en pierre
+  add(new THREE.BoxGeometry(6.6, 3.4, 5.6).translate(0, 2.9, 0), '#8a5a33');       // bois
+  const roof = new THREE.CylinderGeometry(0.01, 5.2, 2.6, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1.15, 1, 0.95); roof.translate(0, 5.9, 0);
+  add(roof, '#5a3b2a');
+  for (const sx of [-1.8, 1.8]) add(new THREE.BoxGeometry(1.1, 1.1, 0.1).translate(sx, 3, -2.85), '#d9e4ea');  // fenêtres
+}
+export function alpes(ctx) {
+  const { parts, rng } = ctx;
+  const snow = ctx.sp.terrain?.snow ?? 55;
+  for (let n = 0; n < ctx.count; n++) {
+    const near = rng() < 0.35, p = near ? ctx.place(5, 40) : ctx.place(25, 260); if (!p) continue;
+    const y = ctx.sp.heightAt(p.x, p.z); if (y > snow - 5) continue;
+    const cs = ctx.def.theme.castle; if (cs && Math.hypot(p.x - cs[0], p.z - cs[1]) < 34) continue;
+    if ((ctx.sp.terrain.lakes || []).some(L => Math.hypot(p.x - L.x, p.z - L.z) < L.r * 1.5)) continue;
+    const r = rng(), s = 0.8 + rng() * 0.8;
+    if (r < 0.8) pine(parts, p.x, p.z, s, rng); else if (r < 0.96) rockAt(parts, p.x, p.z, s, rng);
+    else if (near) chalet(parts, p.x, p.z, 1, rng() * 6);
+  }
+}
+// ---------- Château fort : remparts, tours, donjon (sur un plateau), puis décor alpin ----------
+export function chateau(ctx) {
+  const { parts } = ctx, [cx, cz] = ctx.def.theme.castle || [0, 0];
+  const stone = '#9a948a', stone2 = '#878177', roofC = '#3d4652';
+  const P = (g, c) => parts.push({ geometry: g.translate(cx, 0, cz), color: c });
+  const R = 24, towers = 8;
+  for (let k = 0; k < towers; k++) {
+    const a = (k / towers) * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    P(new THREE.CylinderGeometry(3, 3.4, 14, 12).translate(x, 7, z), stone);
+    P(new THREE.ConeGeometry(3.8, 6, 12).translate(x, 17, z), roofC);
+    const b = ((k + 1) / towers) * Math.PI * 2, x2 = Math.cos(b) * R, z2 = Math.sin(b) * R, len = Math.hypot(x2 - x, z2 - z);
+    const wall = new THREE.BoxGeometry(len, 9, 2.2); wall.rotateY(-Math.atan2(z2 - z, x2 - x)); wall.translate((x + x2) / 2, 4.5, (z + z2) / 2); P(wall, stone2);
+    for (let m = 0; m < 6; m++) { const t = (m + 0.5) / 6, mer = new THREE.BoxGeometry(1.1, 1.3, 2.4); mer.rotateY(-Math.atan2(z2 - z, x2 - x)); mer.translate(x + (x2 - x) * t, 9.6, z + (z2 - z) * t); P(mer, stone2); }
+  }
+  P(new THREE.BoxGeometry(14, 22, 14).translate(0, 11, 0), stone);              // donjon
+  for (const [sx, sz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) { P(new THREE.CylinderGeometry(1.8, 1.8, 26, 10).translate(sx, 13, sz), stone2); P(new THREE.ConeGeometry(2.4, 5, 10).translate(sx, 28.5, sz), roofC); }
+  P(new THREE.ConeGeometry(10.5, 8, 4).rotateY(Math.PI / 4).translate(0, 26, 0), roofC);
+  P(new THREE.CylinderGeometry(0.12, 0.12, 6, 5).translate(0, 33, 0), '#333333');
+  P(new THREE.BoxGeometry(0.1, 1.6, 2.6).translate(0, 35, 1.3), '#b03a2e');     // drapeau
+  ctx.count = Math.round(ctx.count * 0.9); alpes(ctx);
+}
+export const DECORS = { prairie, plage, bonbons, alpes, chateau };

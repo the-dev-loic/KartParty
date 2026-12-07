@@ -21,11 +21,12 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   const charOf = id => characters.find(c => c.id === id) || null;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfe9ff);
-  scene.fog = new THREE.Fog(0xbfe9ff, 90, 260);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x9ad08a, 1.4); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(30, 60, 20); scene.add(sun);
+  scene.fog = new THREE.Fog(0xbfe9ff, 140, 900);
+  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b5a40, 1.1); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.set(60, 80, -40); scene.add(sun);
   const itemData = await (await fetch('data/items.json')).json();
   const sky = createSky(scene), fx = createParticles(scene);
 
@@ -36,8 +37,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
     items?.dispose();
     def = d; sp = buildSpline(def);
-    sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); fx.clear();
-    hemi.groundColor.set(def.theme.grass);
+    sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear();
+    hemi.groundColor.set(def.terrain ? '#5a4c36' : def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
     buildPodium();
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
@@ -47,12 +48,12 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     return def;
   }
 
-  const overview = new THREE.PerspectiveCamera(50, 1, 0.1, 600); // quand aucune vue joueur
+  const overview = new THREE.PerspectiveCamera(50, 1, 0.1, 1300); // quand aucune vue joueur
   const racers = new Map(); // id -> { player, kart, mesh, lap, position, cam }
   let viewIds = [];          // karts qui ont une vue, dans l'ordre (max 4)
   let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0, laps = CONFIG.race.laps;
   let ghost = null; // { frames, mesh }
-  const podiumCam = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  const podiumCam = new THREE.PerspectiveCamera(45, 1, 0.1, 1300);
   let podium = null;
   const opts = { speedMul: 1, items: true, kid: false, ghost: true };
   await loadTrack('prairie');
@@ -85,7 +86,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
         scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
       }
       if (!r) {
-        r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 400), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
+        r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 1300), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
         scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r);
       }
       if (p.bot && !r.brain) r.brain = createBrain(p.bot.level, p.slot + 1);
@@ -216,7 +217,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (!viewIds.length) {
       const p = sp.pts[0];
       overview.aspect = W / H; overview.updateProjectionMatrix();
-      overview.position.set(p[0] + 70, 75, p[1] + 50); overview.lookAt(p[0] + 45, 0, p[1] - 30); sky.follow(overview);
+      overview.position.set(p[0] + 70, 75 + (sp.h?.[0] || 0), p[1] + 50); overview.lookAt(p[0] + 45, (sp.h?.[0] || 0), p[1] - 30); sky.follow(overview);
       renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
       renderer.render(scene, overview);
       return;
@@ -246,8 +247,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const fx0 = -Math.sin(k.heading), fz0 = -Math.cos(k.heading), rx = -fz0, rz = fx0; // avant / droite
     const back = (side, d = 1.45) => [k.x - fx0 * d + rx * side, k.z - fz0 * d + rz * side];
     const chance = p => Math.random() < p * dt * 60;
-    if (k.offroad && sp2 > 6 && chance(0.5)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.3, z, { vy: 1.5, spread: 1, color: '#c8a46e', size: 0.9, life: 0.6, growth: 2.2 }); }
-    if (k.drift && chance(0.6)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.2, z, { vy: 1, spread: 0.8, color: '#f4f4f8', size: 0.8, life: 0.7, growth: 2.5 }); }
+    if (k.offroad && sp2 > 6 && chance(0.3)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.3, z, { vy: 1.2, spread: 1, color: '#a8977a', size: 0.55, life: 0.8, growth: 3 }); }
+    if (k.drift && chance(0.6)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.2, z, { vy: 1, spread: 0.8, color: '#d6d6d6', size: 0.55, life: 0.9, growth: 3.2 }); }
     if (k.boost > 0 && chance(1)) for (const s2 of [-0.32, 0.32]) { const [x, z] = back(s2, 1.95); fx.emit(x, y + 0.62, z, { vx: -fx0 * 6, vz: -fz0 * 6, spread: 0.6, color: Math.random() < 0.5 ? '#ffd23f' : '#ff9f43', size: 0.55, life: 0.3, growth: 0.4 }); }
     if (k.spin > 0 && chance(0.25)) fx.emit(k.x, y + 2.6, k.z, { vy: 1.5, spread: 2, color: '#ffd23f', size: 0.5, life: 0.6, growth: 1 });
     if (sp2 > 3 && !k.offroad && chance(0.04)) { const [x, z] = back(0, 2); fx.emit(x, y + 0.5, z, { vy: 0.6, spread: 0.3, color: '#ececf2', size: 0.35, life: 0.5, growth: 2 }); }

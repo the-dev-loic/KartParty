@@ -59,14 +59,43 @@ export function buildSpline(def) {
   // qui redescend doucement vers le niveau moyen loin de la piste (pour le terrain).
   const hasRelief = !!H;
   const hAvg = hasRelief ? hs.reduce((a, b) => a + b, 0) / hs.length : 0;
+  const TR = def.terrain || null;
+  const noise = TR ? makeNoise(def.seed || 7) : null;
   const heightAt = (x, z, hint = -1) => {
     if (!hasRelief) return 0;
     const l = locate(x, z, hint), base = hs[l.i];
     const far = Math.max(0, l.dist - width / 2 - 4);
-    return base + (hAvg - base) * Math.min(1, far / 140) - Math.min(far, 30) * 0.04;
+    let h = base + (hAvg - base) * Math.min(1, far / 140) - Math.min(far, 30) * 0.04;
+    if (!TR) return h;
+    // collines douces puis vraies montagnes qui montent avec la distance à la piste
+    const f = noise.fbm(x / (TR.scale || 160), z / (TR.scale || 160));
+    h += smooth(6, 60, far) * (TR.hills ?? 6) * (f - 0.35);
+    h += smooth(25, TR.rise || 220, far) * (TR.mountains ?? 80) * Math.pow(Math.max(0, noise.ridge(x / 260, z / 260)), 1.6);
+    for (const L of TR.flats || []) { const d = Math.hypot(x - L.x, z - L.z); h = mix(h, L.y, smooth(L.r * 1.5, L.r, d)); }
+    for (const L of TR.lakes || []) { const d = Math.hypot(x - L.x, z - L.z); h = mix(h, L.y - (L.depth || 4) * (1 - Math.min(1, d / L.r)), smooth(L.r * 1.4, L.r * 0.85, d)); }
+    return h;
   };
   const width = def.width;
   // pente le long de la piste (montée > 0) à l'indice i
   const slope = i => (hasRelief ? (hs[(i + 4) % N] - hs[(i - 4 + N) % N]) / (8 * step) : 0);
-  return { pts, tan, N, step, length, width, locate, h: hs, hasRelief, heightAt, slope };
+  return { pts, tan, N, step, length, width, locate, h: hs, hasRelief, heightAt, slope, terrain: TR };
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+// Bruit de valeur 2D déterministe (fbm = collines, ridge = crêtes de montagnes).
+function makeNoise(seed) {
+  const perm = new Uint8Array(512); let s = seed * 9973 + 1;
+  const p = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const val = (ix, iz) => perm[(perm[ix & 255] + iz) & 511] / 255;
+  const n2 = (x, z) => {
+    const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    return mix(mix(val(ix, iz), val(ix + 1, iz), u), mix(val(ix, iz + 1), val(ix + 1, iz + 1), u), v);
+  };
+  return {
+    fbm(x, z) { let a = 0.5, t = 0; for (let o = 0; o < 4; o++) { t += a * n2(x, z); x *= 2.03; z *= 2.03; a *= 0.5; } return t / 0.9375; },
+    ridge(x, z) { let a = 0.5, t = 0; for (let o = 0; o < 5; o++) { t += a * (1 - Math.abs(n2(x, z) * 2 - 1)); x *= 2.1; z *= 2.1; a *= 0.5; } return t / 0.97 - 0.25; },
+  };
 }

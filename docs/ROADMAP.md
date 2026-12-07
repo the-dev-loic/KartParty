@@ -100,3 +100,11 @@
 ## À faire
 2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
 2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué
+
+
+## v2.0 — Style réaliste ✅
+- Fin du dessin animé : matériaux physiques, éclairage soleil + ciel, tone mapping, fumée douce, pilotes en casque.
+- Terrain de ~1 km : collines, montagnes enneigées, roche dans les pentes, lacs avec plages.
+- 3 nouveaux circuits (Col des Alpes, Tour du lac, Château fort), 900–1200 m, jusqu'à 35 m de dénivelé, lacets.
+- Route avec lignes blanches, pointillés, bas-côtés en gravier ; sapins, rochers, chalets ; château fort sur un plateau.
+- Idées suivantes : pont / croisement de pistes, tunnels, ombres portées, karts plus réalistes.

@@ -16,7 +16,7 @@ export function createParticles(scene, max = 900) {
     vertexShader: `attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA; uniform float scale;
       void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard;
-      float edge = smoothstep(0.5, 0.42, r); vec3 c = mix(vC * 0.75, vC, smoothstep(0.5, 0.3, r)); gl_FragColor = vec4(c, vA * edge); }`,
+      float edge = 1.0 - smoothstep(0.05, 0.5, r); gl_FragColor = vec4(vC, vA * edge * 0.85); }`,
   });
   const points = new THREE.Points(g, mat); points.frustumCulled = false; scene.add(points);
   let next = 0;

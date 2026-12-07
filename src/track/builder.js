@@ -15,6 +15,9 @@ function ribbon(sp, inner, outer, y, colorFn) {
     const a = i * 2, b = ((i + 1) % N) * 2;
     idx.push(a, b, a + 1, a + 1, b, b + 1);
   }
+  // les triangles doivent regarder vers le haut (sinon, vus de dessus, ils sont éclairés « par en dessous » → noirs)
+  const ax = pos[3] - pos[0], az = pos[5] - pos[2], bx = pos[6] - pos[0], bz = pos[8] - pos[2];
+  if (az * bx - ax * bz > 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -35,17 +38,42 @@ export function buildTrack(sp, def) {
   // Herbe
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of sp.pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-  const pad = 120;
+  const pad = sp.terrain ? C.worldPad : 120;
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + pad * 2, maxZ - minZ + pad * 2), toon(T.grass));
   grass.rotation.x = -Math.PI / 2; grass.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
   group.add(grass);
   // Relief : le sol devient une grille qui suit la hauteur de la piste (et s'enfonce un peu sous la route)
   if (sp.hasRelief) {
-    const w = maxX - minX + pad * 2, d = maxZ - minZ + pad * 2, seg = C.terrainSegments;
-    const tg = new THREE.PlaneGeometry(w, d, seg, seg); tg.rotateX(-Math.PI / 2); tg.translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    const w = maxX - minX + pad * 2, d = maxZ - minZ + pad * 2;
+    const segX = sp.terrain ? Math.min(C.worldMaxSeg, Math.round(w / C.worldCell)) : C.terrainSegments;
+    const segZ = sp.terrain ? Math.min(C.worldMaxSeg, Math.round(d / C.worldCell)) : C.terrainSegments;
+    const tg = new THREE.PlaneGeometry(w, d, segX, segZ); tg.rotateX(-Math.PI / 2); tg.translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     const P = tg.attributes.position;
     for (let i = 0; i < P.count; i++) P.setY(i, sp.heightAt(P.getX(i), P.getZ(i)) - 0.35);
     tg.computeVertexNormals();
+    if (sp.terrain) { // couleurs naturelles : herbe variée, terre, roche dans les pentes, neige en altitude, sable au bord des lacs
+      const N = tg.attributes.normal, col = new Float32Array(P.count * 3), c = new THREE.Color();
+      const g1 = new THREE.Color(T.grass), g2 = new THREE.Color(T.grass).offsetHSL(0.03, -0.05, 0.07), dirt = new THREE.Color('#7a6a4f');
+      const rock = new THREE.Color('#77736d'), rock2 = new THREE.Color('#5c5853'), snow = new THREE.Color('#f4f6f8'), sand = new THREE.Color('#c9b98d');
+      const lakes = sp.terrain.lakes || [], snowLine = sp.terrain.snow ?? 55;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ny = N.getY(i);
+        const n = (Math.sin(x * 0.11) + Math.sin(z * 0.13 + x * 0.05) + Math.sin((x - z) * 0.31)) / 3;
+        c.copy(g1).lerp(g2, 0.5 + n * 0.5);
+        if (n > 0.55) c.lerp(dirt, (n - 0.55) * 1.5);
+        const steep = Math.min(1, Math.max(0, (0.9 - ny) * 5));
+        c.lerp(i % 3 ? rock : rock2, Math.max(steep, Math.min(1, Math.max(0, (y - snowLine * 0.6) / 20))));
+        if (y > snowLine + n * 8 && ny > 0.6) c.lerp(snow, Math.min(1, (y - snowLine - n * 8) / 6));
+        for (const L of lakes) if (y < L.y + 1.2 && Math.hypot(x - L.x, z - L.z) < L.r * 1.5) c.lerp(sand, 0.8);
+        col.set([c.r, c.g, c.b], i * 3);
+      }
+      tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      grass.material = toonColors();
+      for (const L of lakes) { // eau : disque brillant légèrement transparent
+        const water = new THREE.Mesh(new THREE.CircleGeometry(L.r * 1.45, 48), new THREE.MeshStandardMaterial({ color: L.color || '#2f6f8f', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.88 }));
+        water.rotation.x = -Math.PI / 2; water.position.set(L.x, L.y, L.z); group.add(water);
+      }
+    }
     grass.geometry.dispose(); grass.geometry = tg; grass.rotation.x = 0; grass.position.set(0, 0, 0);
   }
   // Mer autour de l'île (thème plage) : grand plan bleu un peu plus bas, le sable s'arrête plus tôt
@@ -59,8 +87,19 @@ export function buildTrack(sp, def) {
   const vc = toonColors();
   const flat = toonColors(); flat.side = THREE.DoubleSide; // rubans : visibles quel que soit le sens de la piste
   // Route (légère alternance de teinte pour sentir la vitesse) + bordures rouges/blanches
-  const road = new THREE.Color(T.road), road2 = road.clone().offsetHSL(0, 0, 0.03);
+  const road = new THREE.Color(T.road), road2 = road.clone().offsetHSL(0, 0, 0.012);
   group.add(new THREE.Mesh(ribbon(sp, -W, W, 0.02, i => (Math.floor(i / 6) % 2 ? road : road2)), flat));
+  // bas-côtés en gravier (le sol ne perce pas au bord de la route)
+  if (sp.terrain) {
+    const gr = new THREE.Color('#8b8478'), gr2 = new THREE.Color('#7d776c');
+    for (const s of [1, -1]) group.add(new THREE.Mesh(ribbon(sp, s * (W + C.curbWidth), s * (W + C.curbWidth + 3.5), -0.05, i => (i % 5 ? gr : gr2)), flat));
+    // ligne blanche continue sur chaque bord + pointillés au centre
+    const white = new THREE.Color('#e9e9e9');
+    for (const s of [1, -1]) group.add(new THREE.Mesh(ribbon(sp, s * (W - 0.9), s * (W - 0.6), 0.03, () => white), flat));
+    const dash = ribbon(sp, -0.15, 0.15, 0.03, () => white), keep = [];
+    const ix = dash.index.array; for (let k = 0; k < ix.length; k += 6) if (Math.floor(k / 6 / 4) % 2 === 0) keep.push(...ix.slice(k, k + 6));
+    dash.setIndex(keep); group.add(new THREE.Mesh(dash, flat));
+  }
   const curb = i => (Math.floor(i / 3) % 2 ? T.curbA : T.curbB);
   group.add(new THREE.Mesh(ribbon(sp, W, W + C.curbWidth, 0.04, curb), flat));
   group.add(new THREE.Mesh(ribbon(sp, -W - C.curbWidth, -W, 0.04, curb), flat));

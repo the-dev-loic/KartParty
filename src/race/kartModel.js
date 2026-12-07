@@ -2,7 +2,7 @@
 // Les pièces fixes sont fusionnées (1 appel de rendu pour la carrosserie, 1 pour le pilote,
 // 1 par roue) pour rester fluide avec 8 karts × 4 vues.
 import * as THREE from 'three';
-import { toonColors, mergeColored, withOutline, blobShadow } from '../render/style.js';
+import { toonColors, paint, mergeColored, withOutline, blobShadow } from '../render/style.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const shade = (hex, l) => '#' + new THREE.Color(hex).offsetHSL(0, 0, l).getHexString();
@@ -46,6 +46,18 @@ function bodyParts(color) {
 
 // ---------- Pilote : corps, bras, tête d'animal, grands yeux ----------
 function headParts(ch) {
+  return helmetParts(ch);
+}
+// Casque intégral réaliste : coque à la couleur du personnage, bande blanche, visière fumée.
+function helmetParts(ch) {
+  const c = ch?.color || '#c0392b', P = [];
+  P.push({ geometry: put(new THREE.SphereGeometry(0.5, 20, 14), { s: [1, 1.05, 1.12] }), color: c });
+  P.push({ geometry: put(new THREE.TorusGeometry(0.5, 0.05, 6, 24), { r: [0, Math.PI / 2, 0], s: [1, 1.05, 1.12] }), color: '#f2f2f2' });
+  P.push({ geometry: put(new THREE.SphereGeometry(0.47, 16, 8, -Math.PI * 0.32, Math.PI * 0.64, Math.PI * 0.36, Math.PI * 0.26), { r: [0, Math.PI, 0], s: [1.04, 1.05, 1.15] }), color: '#15181c' });
+  P.push({ geometry: put(new THREE.CylinderGeometry(0.34, 0.4, 0.22, 16), { p: [0, -0.5, 0.02] }), color: '#1d1f22' }); // col
+  return P;
+}
+function animalHeadParts(ch) {
   const skin = ch?.skin || '#ffe0bd', ear = ch?.earColor || skin, P = [];
   const add = (geometry, c) => P.push({ geometry, color: c });
   add(new THREE.SphereGeometry(0.62, 16, 12), skin);
@@ -89,7 +101,7 @@ function wheelGeometry(hub) {
 
 export function makeKartModel(color, character) {
   const root = new THREE.Group();
-  const bodyMat = toonColors(), driverMat = toonColors(), headMat = toonColors(), wheelMat = toonColors();
+  const bodyMat = paint(), driverMat = toonColors(), headMat = paint(), wheelMat = toonColors();
   const chassis = new THREE.Group(); root.add(chassis);              // se penche/rebondit
   root.add(blobShadow(1.7));
   const body = withOutline(new THREE.Mesh(mergeColored(bodyParts(color)), bodyMat)); chassis.add(body);
