@@ -108,3 +108,6 @@
 - 3 nouveaux circuits (Col des Alpes, Tour du lac, Château fort), 900–1200 m, jusqu'à 35 m de dénivelé, lacets.
 - Route avec lignes blanches, pointillés, bas-côtés en gravier ; sapins, rochers, chalets ; château fort sur un plateau.
 - Idées suivantes : pont / croisement de pistes, tunnels, ombres portées, karts plus réalistes.
+
+## v2.1 — 2 joueurs au clavier ✅
+- Flèches et WASD sur le même PC, chacun sa vue, dérapage et objet au clavier. Aide au pilotage renforcée pour les nouveaux virages.

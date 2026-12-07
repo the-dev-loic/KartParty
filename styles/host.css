@@ -192,3 +192,4 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 /* HUD plus lisible */
 .view .vpos { border: 3px solid #fff; } .view .vpos b { text-shadow: 0 3px 0 #ffd6e0; }
 .view .who, .view .vlap, .view .vcoins, .chip.time { border: 2px solid rgba(255,255,255,.9); }
+.kbhelp{font-size:.8rem;opacity:.75;margin:.5rem 0 0;line-height:1.3}

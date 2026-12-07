@@ -94,29 +94,45 @@ function renderPlayers() {
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ---------- Joueur clavier (test sans téléphone) ----------
+// ---------- Joueurs clavier (jouer sur PC sans téléphone) ----------
+// Joueur 1 : flèches, Maj droite = dérapage, Ctrl droit / 0 du pavé / « . » = objet.
+// Joueur 2 : WASD (ou ZQSD), Espace = dérapage, E / Maj gauche = objet. Touches physiques (e.code) → marche en QWERTZ/AZERTY.
 const keys = new Set();
-const kb = { id: 'keyboard', slot: 7, name: 'Clavier', color: '#ffffff', character: 'pingouin', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
-let kbUsed = false;
+const KB = [
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], drift: ['ShiftRight', 'Numpad1'], item: ['ControlRight', 'Numpad0', 'Period', 'NumpadDecimal'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], drift: ['Space'], item: ['KeyE', 'ShiftLeft', 'KeyQ'] },
+];
+const kbs = [
+  { id: 'keyboard', slot: 7, name: 'Flèches', color: '#ffffff', character: 'pingouin', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 }, used: false, map: KB[0] },
+  { id: 'keyboard2', slot: 6, name: 'WASD', color: '#ff9f43', character: 'renard', connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 }, used: false, map: KB[1] },
+];
+const kb = kbs[0];
+const usedKbs = () => kbs.filter(k => k.used);
+const isKb = p => kbs.includes(p);
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
-  keys.add(e.key);
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) { e.preventDefault(); if (!kbUsed) { kbUsed = true; playersChanged(); } }
+  keys.add(e.code);
+  for (const k of kbs) if (Object.values(k.map).some(list => list.includes(e.code))) {
+    e.preventDefault();
+    if (!k.used && Object.entries(k.map).some(([n, l]) => n !== 'item' && l.includes(e.code))) { k.used = true; playersChanged(); }
+  }
   if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) hostAction();
 });
-addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
 function keyboardInput() {
-  kb.input = { s: (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), g: keys.has('ArrowUp') ? 1 : 0, b: keys.has('ArrowDown') ? 1 : 0, d: keys.has(' ') ? 1 : 0, i: 0 };
+  const on = l => l.some(c => keys.has(c));
+  for (const k of kbs) k.input = { s: (on(k.map.right) ? 1 : 0) - (on(k.map.left) ? 1 : 0), g: on(k.map.up) ? 1 : 0, b: on(k.map.down) ? 1 : 0, d: on(k.map.drift) ? 1 : 0, i: on(k.map.item) ? 1 : 0 };
 }
 // ---------- Bots ----------
 let botCount = CONFIG.bots.defaultCount, botLevel = CONFIG.bots.defaultLevel, botPlayers = [];
 function rebuildBots() {
   const used = new Set(room.players.map(p => p.slot));
   const free = []; for (let s = 0; s < CONFIG.room.maxPlayers; s++) if (!used.has(s)) free.push(s);
-  if (kbUsed) kb.slot = free.shift() ?? 7;
+  for (const k of usedKbs()) k.slot = free.shift() ?? k.slot;
   const n = Math.min(botCount, free.length);
   const chars = ['lapin', 'renard', 'panda', 'grenouille', 'chat', 'pingouin', 'ours', 'souris'];
-  const taken = new Set([...room.players.map(p => p.color), kbUsed ? kb.color : null]);
+  const taken = new Set([...room.players.map(p => p.color), ...usedKbs().map(k => k.color)]);
   const colors = CONFIG.colors.filter(c => !taken.has(c));
   const prev = new Map(botPlayers.map(b => [b.id, b]));
   botPlayers = [];
@@ -136,7 +152,7 @@ $('botMinus').addEventListener('click', () => setBots(botCount - 1));
 $('botPlus').addEventListener('click', () => setBots(botCount + 1));
 $('botLevel').addEventListener('click', () => setBots(botCount, (botLevel + 1) % CONFIG.bots.levels.length));
 
-function allPlayers() { return [...room.players, ...(kbUsed ? [kb] : []), ...botPlayers]; }
+function allPlayers() { return [...room.players, ...usedKbs(), ...botPlayers]; }
 
 // ---------- Jeu ----------
 const game = await createGame($('scene'), { onPhase, onEvent });
@@ -147,7 +163,7 @@ function playersChanged() {
   game.syncPlayers(allPlayers());
   // une vue par joueur humain connecté (max 4), dans l'ordre des places
   const humans = room.players.filter(p => p.connected);
-  if (kbUsed) humans.push(kb);
+  humans.push(...usedKbs());
   game.setViews(humans.map(p => p.id));
   buildViews();
 }
@@ -328,7 +344,7 @@ async function showResults() {
   } else $('againBtn').textContent = 'Rejouer 🔁';
   const out = await recordResult(game.def.id, list.map(r => ({
     token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
-    time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || r.player === kb,
+    time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || isKb(r.player),
   })));
   // Fantôme : on garde le parcours du nouveau record
   if (out.newRecord) {
