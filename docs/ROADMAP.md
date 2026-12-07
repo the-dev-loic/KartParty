@@ -111,3 +111,9 @@
 
 ## v2.1 — 2 joueurs au clavier ✅
 - Flèches et WASD sur le même PC, chacun sa vue, dérapage et objet au clavier. Aide au pilotage renforcée pour les nouveaux virages.
+
+## v2.2 — Serveur local + mode en ligne ✅
+- `server/` : serveur Node sans dépendance (fichiers + relais WebSocket), lanceurs Windows/Mac/Linux, mode d'emploi (réseau local, tunnel Cloudflare gratuit pour Internet).
+- L'écran choisit 📱 Téléphones ou 🌐 En ligne ; en ligne, chaque PC a sa propre vue (`play.html`), clavier, HUD, reconnexion.
+- Corrigé : Grand Prix lancé juste après le choix du mode pouvait partir sur l'ancien circuit.
+- Suite possible : prédiction locale du kart (moins de latence ressentie), chat/emoji, salon visible depuis plusieurs écrans.

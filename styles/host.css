@@ -193,3 +193,8 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 .view .vpos { border: 3px solid #fff; } .view .vpos b { text-shadow: 0 3px 0 #ffd6e0; }
 .view .who, .view .vlap, .view .vcoins, .chip.time { border: 2px solid rgba(255,255,255,.9); }
 .kbhelp{font-size:.8rem;opacity:.75;margin:.5rem 0 0;line-height:1.3}
+/* v2.2 : choix du mode (téléphones / en ligne) */
+.netmode { display: flex; gap: 6px; justify-content: center; margin: 4px 0 10px; }
+.netmode button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 12px; border: 2px solid #e8dcef; background: #fff; cursor: pointer; }
+.netmode button.on { border-color: #7b5cd6; background: #efe8ff; }
+#players .pc { font-size: 12px; opacity: .7; margin-left: 4px; }

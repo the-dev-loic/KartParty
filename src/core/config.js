@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '2.1.0',
+  version: '2.2.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -11,6 +11,7 @@ export const CONFIG = {
     padTimeoutMs: 8000,               // sans message → joueur considéré absent (place gardée)
     reconnectDelayMs: 1500,
     hostSilenceMs: 3000,              // manette : sans nouvelles de l'écran → reconnexion
+    snapHz: 30, // mode en ligne : instantanés du monde envoyés aux PC
     // Serveurs ICE. Ajouter un TURN ici si un réseau bloque le pair-à-pair.
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },

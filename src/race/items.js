@@ -182,6 +182,26 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
   function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } syncBoxes(); for (const r of racers.values()) resetKart(r.kart); }
 
   function dispose() { scene.remove(group); }
+
+  // Mode en ligne : l'hôte exporte l'état visible, le PC distant le recopie (aucune logique de jeu chez lui).
+  function exportState() {
+    return { b: boxes.map(b => (b.mesh.visible ? 1 : 0)).join(''), t: things.map(th => [th.kind[0], Math.round(th.x * 10) / 10, Math.round(th.z * 10) / 10]) };
+  }
+  const KIND = { b: 'banane', v: 'verte', r: 'rouge' };
+  function applyRemote(st) {
+    if (!st) return;
+    let changed = false;
+    boxes.forEach((b, i) => { const v = st.b[i] === '1'; if (b.mesh.visible !== v) { b.mesh.visible = v; changed = true; } });
+    if (changed) syncBoxes();
+    while (things.length > st.t.length) remove(things[things.length - 1]);
+    st.t.forEach(([k, x, z], i) => {
+      let th = things[i];
+      if (th && th.kind !== KIND[k]) { remove(th); th = null; }
+      if (!th) { th = spawn(KIND[k], x, z); things.splice(things.indexOf(th), 1); things.splice(i, 0, th); }
+      th.x = x; th.z = z; th.mesh.position.x = x; th.mesh.position.z = z;
+      if (th.kind !== 'banane') { th.mesh.rotation.y += 0.2; if (sp.hasRelief) th.mesh.position.y = sp.heightAt(x, z) + 0.9; }
+    });
+  }
   function setEnabled(v) { enabled = !!v; for (const b of boxes) b.mesh.visible = enabled && b.respawn <= 0; syncBoxes(); if (!enabled) for (const th of [...things]) remove(th); }
-  return { update, use, reset, resetKart, roll, hit, dispose, setEnabled, get enabled() { return enabled; }, get things() { return things; }, boxes, data };
+  return { update, use, reset, resetKart, roll, hit, dispose, setEnabled, exportState, applyRemote, get enabled() { return enabled; }, get things() { return things; }, boxes, data };
 }

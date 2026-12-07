@@ -318,10 +318,56 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     L.forEach((m, k) => m.material.color.set(go ? (k === 3 ? '#38e07b' : '#40323a') : k < n && k < 3 ? '#ff3b3b' : '#40323a'));
   }
 
+  // ---------- Mode en ligne : l'hôte envoie des instantanés, un PC distant les affiche ----------
+  const KF = ['x', 'z', 'y', 'heading', 'speed', 'steerIn', 'drift', 'driftCharge', 'boost', 'spin', 'spinAngle', 'shield', 'shock', 'star', 'celebrate', 'trackIndex', 'lateral', 'coins', 'rolling'];
+  const r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v ? 1 : 0;
+  function snapshot() {
+    return {
+      ph: phase, pt: r2(phaseTime), rt: r2(raceTime), tr: def.id, laps,
+      k: [...racers.values()].map(r => [r.player.id, ...KF.map(f => r2(r.kart[f] || 0)), r.kart.offroad ? 1 : 0, r.kart.item || '', r.position, r.lap.lap || 1, r.lap.finished ? 1 : 0, r2(r.lap.finishTime || 0)]),
+      it: items.exportState(),
+    };
+  }
+  let remote = false, snaps = []; // instantanés reçus [{ at, s }]
+  function applySnapshot(s) {
+    if (s.tr !== def?.id) return; // circuit en cours de chargement
+    snaps.push({ at: performance.now(), s }); if (snaps.length > 6) snaps.shift();
+    if (s.ph !== phase) { setPhase(s.ph); if (s.ph === 'countdown' || s.ph === 'lobby') for (const r of racers.values()) r.cam.snap = true; }
+    phaseTime = s.pt; raceTime = s.rt; laps = s.laps;
+    for (const row of s.k) {
+      const r = racers.get(row[0]); if (!r) continue;
+      const n = KF.length;
+      r.kart.offroad = !!row[n + 1]; r.kart.item = row[n + 2] || null; r.position = row[n + 3];
+      r.lap.lap = row[n + 4]; r.lap.finished = !!row[n + 5]; r.lap.finishTime = row[n + 6];
+      for (let f = 5; f < n; f++) r.kart[KF[f]] = row[f + 1];
+    }
+    items.applyRemote(s.it);
+  }
+  // Interpolation entre les 2 derniers instantanés, avec ~1 instantané de retard pour rester fluide.
+  function interpolate() {
+    if (snaps.length < 2) return;
+    const gap = snaps[snaps.length - 1].at - snaps[snaps.length - 2].at || 33;
+    const t = performance.now() - gap;
+    let a = snaps[0], b = snaps[1];
+    for (let i = 0; i < snaps.length - 1; i++) if (snaps[i].at <= t) { a = snaps[i]; b = snaps[i + 1]; }
+    const u = Math.max(0, Math.min(1.2, (t - a.at) / Math.max(1, b.at - a.at)));
+    const ia = new Map(a.s.k.map(row => [row[0], row]));
+    for (const row of b.s.k) {
+      const r = racers.get(row[0]), ra = ia.get(row[0]); if (!r || !ra) continue;
+      let dh = row[4] - ra[4]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+      if (Math.hypot(row[1] - ra[1], row[2] - ra[2]) > 30) { r.kart.x = row[1]; r.kart.z = row[2]; r.kart.y = row[3]; r.kart.heading = row[4]; r.cam.snap = true; continue; } // téléportation (grille)
+      r.kart.x = ra[1] + (row[1] - ra[1]) * u; r.kart.z = ra[2] + (row[2] - ra[2]) * u; r.kart.y = ra[3] + (row[3] - ra[3]) * u;
+      r.kart.heading = ra[4] + dh * u; r.kart.speed = ra[5] + (row[5] - ra[5]) * u;
+    }
+  }
+
   function frame(dt) {
     updateLights();
-    acc += Math.min(dt, 0.1);
-    while (acc >= STEP) { simulate(STEP); acc -= STEP; }
+    if (remote) { interpolate(); phaseTime += dt; if (phase === 'race') raceTime += dt; }
+    else {
+      acc += Math.min(dt, 0.1);
+      while (acc >= STEP) { simulate(STEP); acc -= STEP; }
+    }
     for (const r of racers.values()) { r.mesh.visible = true; if (phase === 'results' && r.podium) continue; updateKartMesh(r.mesh, r.kart, dt, sp); emitEffects(r, dt); }
     if (phase === 'results' && podium) placePodium(dt);
     updateGhost(); sky.update(dt); fx.update(dt);
@@ -329,7 +375,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   }
 
   return {
-    frame, syncPlayers, start, backToLobby,
+    frame, syncPlayers, start, backToLobby, snapshot, applySnapshot, setRemote(v) { remote = !!v; }, get remote() { return remote; },
     simulateSteps(n) { for (let i = 0; i < n; i++) simulate(STEP); }, // tests : avance sans rendu
     get phase() { return phase; }, get phaseTime() { return phaseTime; }, get raceTime() { return raceTime; },
     get racers() { return racers; },

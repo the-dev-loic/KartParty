@@ -12,6 +12,7 @@
   <title>Kart Party — écran</title>
   <link rel="stylesheet" href="styles/host.css">
   <script src="vendor/peerjs.min.js"></script>
+  <script src="kp-server.js"></script>
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -40,6 +41,10 @@
   </div>
   <aside id="lobby">
     <h1>Kart <span>Party</span></h1>
+    <div class="netmode" role="radiogroup" aria-label="Mode de jeu">
+      <button id="modePad" data-mode="pad" title="Tout le monde regarde cet écran, les téléphones sont les manettes">📱 Téléphones</button>
+      <button id="modeOnline" data-mode="online" title="Chaque PC a sa propre vue et joue au clavier">🌐 En ligne</button>
+    </div>
     <div id="qr" aria-label="QR code pour rejoindre"></div>
     <p class="hint"><b id="url"></b></p>
     <div id="code" title="Code du salon">····</div>

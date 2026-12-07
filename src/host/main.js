@@ -2,7 +2,7 @@
 import qrcode from '../../vendor/qrcode.mjs';
 import { CONFIG } from '../core/config.js';
 import { MSG, PROTOCOL_VERSION } from '../net/protocol.js';
-import { createHost } from '../net/transport.js';
+import { createHost, usesServer } from '../net/transport.js';
 import { Room, makeRoomCode } from '../net/room.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
@@ -20,7 +20,17 @@ let toastTimer = 0;
 function toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms); }
 
 // ---------- Salon / réseau ----------
-function padUrl(c) { const u = new URL('pad.html', location.href); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
+// Mode réseau choisi par l'hôte : 'pad' (téléphones-manettes, écran partagé) ou 'online' (chaque PC a sa vue).
+let netMode = 'pad';
+function padUrl(c) { const u = new URL(netMode === 'online' ? 'play.html' : 'pad.html', location.href); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
+function setNetMode(m, save = true) {
+  netMode = m === 'online' ? 'online' : 'pad';
+  for (const b of document.querySelectorAll('.netmode button')) b.classList.toggle('on', b.dataset.mode === netMode);
+  if (code) showCode(code);
+  if (save) setSetting('netMode', netMode);
+  renderPlayers();
+}
+for (const b of document.querySelectorAll('.netmode button')) b.onclick = () => setNetMode(b.dataset.mode);
 function showCode(c) {
   $('code').textContent = c;
   const url = padUrl(c);
@@ -38,7 +48,7 @@ function startNetwork(tries = 0) {
   showCode(code);
   setStatus('Connexion au réseau…');
   host = createHost(code, {
-    onReady: () => setStatus('Prêt ! Les téléphones peuvent rejoindre.', 'ok'),
+    onReady: () => setStatus(usesServer() ? 'Serveur local prêt ! Ouvre le lien sur les autres appareils.' : 'Prêt ! Les téléphones peuvent rejoindre.', 'ok'),
     onMessage: handle,
     onClose: connId => { if (room.disconnect(connId)) playersChanged(); },
     onError: err => {
@@ -84,10 +94,10 @@ function renderPlayers() {
   const humans = room.players.map(p => `
     <li class="${p.connected ? '' : 'off'}">
       <span class="emo">${emoji(p.character)}</span><span class="dot" style="background:${p.color}"></span>
-      <span class="name">${esc(p.name)}</span>
+      <span class="name">${esc(p.name)}${p.kind === 'pc' ? '<span class="pc">💻</span>' : ''}</span>
       <span class="meta" data-rtt="${p.id}">${p.connected ? (p.rtt != null ? p.rtt + ' ms' : '…') : 'déconnecté'}</span>
     </li>`).join('');
-  $('players').innerHTML = humans || '<li class="off"><span class="name">En attente de joueurs… scanne le QR code 📱</span></li>';
+  $('players').innerHTML = humans || (netMode === 'online' ? '<li class="off"><span class="name">En attente de joueurs… ouvre le lien sur les autres PC 💻</span></li>' : '<li class="off"><span class="name">En attente de joueurs… scanne le QR code 📱</span></li>');
   $('botFaces').textContent = botPlayers.map(b => emoji(b.character)).join(' ');
   $('botCount').textContent = botCount;
   $('botLevel').textContent = CONFIG.bots.levels[botLevel].name;
@@ -162,8 +172,9 @@ function playersChanged() {
   $('startBtn').disabled = allPlayers().length === 0;
   game.syncPlayers(allPlayers());
   // une vue par joueur humain connecté (max 4), dans l'ordre des places
-  const humans = room.players.filter(p => p.connected);
+  const humans = room.players.filter(p => p.connected && p.kind !== 'pc'); // un PC en ligne a sa propre vue chez lui
   humans.push(...usedKbs());
+  rosterDirty = true;
   game.setViews(humans.map(p => p.id));
   buildViews();
 }
@@ -266,6 +277,7 @@ async function hostAction() {
     if (!game.racers.size) return;
     if (mode === 'gp') gp = { index: 0, tracks: CONFIG.grandPrix.tracks, points: new Map() };
     else gp = null;
+    if (gp && game.def.id !== gp.tracks[0]) await selectTrack(gp.tracks[0]); // circuit 1 pas encore chargé (choix du mode juste avant)
     game.start();
   } else if (game.phase === 'results') {
     if (gp && gp.index < gp.tracks.length - 1) { // Grand Prix : course suivante
@@ -402,6 +414,21 @@ setInterval(() => {
   }
 }, 1000 / CONFIG.net.stateHz);
 
+// Mode en ligne : instantané du monde à 30 Hz + liste des joueurs pour chaque PC connecté.
+let rosterDirty = true, lastTrackSent = null;
+setInterval(() => {
+  const pcs = room.players.filter(p => p.connected && p.kind === 'pc');
+  if (!pcs.length) return;
+  if (rosterDirty || lastTrackSent !== game.def.id) {
+    const players = allPlayers().map(p => ({ id: p.id, name: p.name, color: p.color, character: p.character, slot: p.slot }));
+    for (const p of pcs) host.send(p.connId, { t: MSG.ROSTER, players, track: game.def.id });
+    rosterDirty = false; lastTrackSent = game.def.id;
+  }
+  const snap = { t: MSG.SNAP, ...game.snapshot() };
+  for (const p of pcs) host.send(p.connId, snap);
+}, 1000 / CONFIG.net.snapHz);
+setInterval(() => { rosterDirty = true; }, 3000); // au cas où un message se perd
+
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
@@ -418,6 +445,7 @@ addEventListener('pointerdown', keepAwake, { once: true });
 keepAwake();
 
 await loadSettings();
+setNetMode(await getSetting('netMode', 'pad'), false);
 await loadTrackList();
 game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);
@@ -427,4 +455,4 @@ showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; }, setNetMode, get netMode() { return netMode; } }; // debug + tests

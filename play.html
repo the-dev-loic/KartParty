@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d2430">
+  <link rel="icon" href="icons/icon-192.png">
+  <title>Kart Party — en ligne</title>
+  <link rel="stylesheet" href="styles/play.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="kp-server.js"></script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Rejoindre -->
+  <section id="join" class="panel">
+    <h1>Kart <span>Party</span> <small>en ligne</small></h1>
+    <div class="row">
+      <label>Code <input id="room" maxlength="4" autocomplete="off" placeholder="ABCD"></label>
+      <label>Prénom <input id="name" maxlength="12" autocomplete="nickname" placeholder="Prénom"></label>
+    </div>
+    <div id="colors" class="colors"></div>
+    <div id="chars" class="chars"></div>
+    <button id="go" class="big">Rejoindre 🏁</button>
+    <p id="msg" class="msg"></p>
+    <p class="keys">⌨️ <b>↑ ↓ ← →</b> ou <b>W A S D</b> · dérapage <b>Espace</b> / <b>Maj</b> · objet <b>E</b> / <b>Ctrl</b></p>
+  </section>
+
+  <!-- En jeu -->
+  <div id="hud" class="hidden">
+    <div id="pos" class="tag"></div>
+    <div id="lap" class="tag"></div>
+    <div id="item" class="tag item"><span id="itemIc"></span><span id="coins"></span></div>
+    <div id="rtt" class="tag small"></div>
+    <div id="center" class="center"></div>
+    <ol id="ranking" class="ranking"></ol>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="src/online/main.js"></script>
+</body>
+</html>

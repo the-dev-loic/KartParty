@@ -13,6 +13,8 @@ export const MSG = {
   RTT: 'rtt',         // pad → host  { ms }
   STATE: 'state',     // host → pad  { phase, pos, lap, item, coins, players }
   RUMBLE: 'rumble',   // host → pad  { ms }
+  SNAP: 'snap',       // host → PC en ligne : instantané du monde (30 Hz) { ph, pt, rt, tr, laps, k[], it }
+  ROSTER: 'roster',   // host → PC en ligne : joueurs { players[{id,name,color,character,slot}] }
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
@@ -29,6 +31,7 @@ export function sanitize(msg) {
         name: String(msg.name || 'Joueur').trim().slice(0, 12) || 'Joueur',
         color: /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : null,
         character: /^[a-z]{1,16}$/.test(msg.character) ? msg.character : null,
+        kind: msg.kind === 'pc' ? 'pc' : 'pad',
       };
     case MSG.PICK:
       return /^[a-z]{1,16}$/.test(msg.character) ? { t: MSG.PICK, character: msg.character } : null;
