@@ -24,19 +24,6 @@
     <button id="reloadBtn" class="tool" title="Recharger (le salon et les joueurs restent)">🔄</button>
   </nav>
   <div id="toast" class="toast hidden"></div>
-  <div id="cityPicker" class="city hidden">
-    <div class="mapWrap"><div id="cityMap"></div><div id="drawLayer" class="hidden"></div></div>
-    <aside class="cityPanel">
-      <div class="row head"><h2>🗺️ Ma ville</h2><button id="cityClose" class="x" aria-label="Fermer">✕</button></div>
-      <div class="row"><input id="citySearch" placeholder="Adresse, ville…" autocomplete="off"><button id="citySearchBtn" class="mini">🔎</button><button id="cityLocate" class="mini" title="Autour de moi">📍</button></div>
-      <ul id="cityResults"></ul>
-      <div class="seg" id="citySizes"><button data-size="court">Court</button><button data-size="moyen">Moyen</button><button data-size="long">Long</button></div>
-      <p id="cityStatus" class="status">👆 Touche la carte pour avoir des circuits</p>
-      <div id="cityProps" class="props"></div>
-      <div class="row"><button id="cityMore" class="mini wide" disabled>🔄 Autres</button><button id="cityDraw" class="mini wide">✏️ Dessiner</button></div>
-      <div class="row"><input id="cityName" placeholder="Nom du circuit" maxlength="24"><button id="cityCreate" class="gum small" disabled>Créer 🏁</button></div>
-    </aside>
-  </div>
   <div id="hostSettings" class="modal hidden">
     <div class="card">
       <h2>Réglages ⚙️</h2>
@@ -66,7 +53,6 @@
       <button data-mode="gp">🏆 Grand Prix</button>
     </div>
     <div class="tracks" id="tracks"></div>
-    <div class="cities" id="cities"></div>
     <div class="bots">
       <span>🤖 Bots</span>
       <button id="botMinus" class="mini">−</button><b id="botCount">0</b><button id="botPlus" class="mini">+</button>

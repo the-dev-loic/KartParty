@@ -1,7 +1,7 @@
 // Seule porte vers les données de l'hôte (IndexedDB). Si IndexedDB est indisponible
 // (navigation privée…), tout continue en mémoire.
 const NAME = 'kartparty', VERSION = 3;
-const STORES = { profiles: 'id', records: 'id', history: 'id', settings: 'key', ghosts: 'id', osmTracks: 'id' };
+const STORES = { profiles: 'id', records: 'id', history: 'id', settings: 'key', ghosts: 'id', osmTracks: 'id' }; // osmTracks : ancien mode « Ma ville », gardé pour ne pas casser les bases existantes
 let dbp = null;
 const mem = Object.fromEntries(Object.keys(STORES).map(k => [k, new Map()]));
 
@@ -68,12 +68,3 @@ export const setSetting = (k, value) => db.put('settings', { key: k, value });
 // ---------- Fantôme du record (positions 10 fois par seconde) ----------
 export const saveGhost = (trackId, g) => db.put('ghosts', { id: trackId, ...g, date: new Date().toISOString() });
 export const getGhost = trackId => db.get('ghosts', trackId);
-
-// ---------- Circuits « Ma ville » (OpenStreetMap), rejouables sans réseau ----------
-export const saveOsmTrack = def => db.put('osmTracks', def);
-export async function listOsmTracks() { return (await db.all('osmTracks')).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')); }
-export async function deleteOsmTrack(id) {
-  mem.osmTracks.delete(id);
-  const d = await open(); if (!d) return;
-  await new Promise(r => { const t = d.transaction('osmTracks', 'readwrite'); t.objectStore('osmTracks').delete(id); t.oncomplete = r; t.onerror = r; });
-}

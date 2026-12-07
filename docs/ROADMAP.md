@@ -79,7 +79,10 @@
 - Fabriqués par GitHub depuis OpenStreetMap (vraies rues, bâtiments, relief), vérifiés comme ceux de « Ma ville »
 - Ajouter une ville = une ligne dans `tools/cities.json`
 
+### v1.0 — Nettoyage
+- **Retrait du côté cartes réelles** (Ma ville, villes réelles, OpenStreetMap, Leaflet) : trop compliqué. Le relief reste dans le moteur pour faire des collines.
+
 ## À faire
-1. Mode « photo » via Cesium ion (vraie ville en 3D photo, en direct) si on le veut
+1. **Esthétique** (v1.1+) : karts et persos, ciel/lumière/contours, effets, circuits soignés, interface et podium
 2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
-2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué, ponts/tunnels dans « Ma ville », variante Google 3D Tiles
+2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

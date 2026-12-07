@@ -21,7 +21,6 @@ h1 span { color: #4cc9f0; }
   display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px; background: #fff;
   box-shadow: 0 4px 0 rgba(0,0,0,.08); font-weight: 700; text-align: left;
 }
-#players li.off { opacity: .45; }
 #players .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); }
 #players .name { flex: 1; }
 #players .meta { font-size: 12px; font-weight: 500; color: #666; }
@@ -103,7 +102,6 @@ h1 span { color: #4cc9f0; }
 #tools { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 10; }
 .tool { font-size: 20px; width: 44px; height: 44px; border: 0; border-radius: 14px; background: #fffaf2; box-shadow: 0 4px 0 rgba(0,0,0,.15); cursor: pointer; }
 .tool:active { transform: translateY(3px); box-shadow: none; }
-body.racing #tools { opacity: .35; transform: scale(.8); transform-origin: top right; }
 .toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2b2d42; color: #fff; padding: 10px 18px; border-radius: 16px; font-weight: 700; z-index: 30; max-width: 90%; text-align: center; }
 @media (max-width: 700px), (max-height: 500px) { .tool { width: 36px; height: 36px; font-size: 16px; } }
 
@@ -123,7 +121,6 @@ body.racing #tools { opacity: .35; transform: scale(.8); transform-origin: top r
 #views.n3 .vitem, #views.n4 .vitem, #views.n2 .vitem { width: 48px; height: 48px; font-size: 28px; }
 #hud.n2 .chip.time, #hud.n4 .chip.time { z-index: 2; }
 #hud.n1 .chip.time { top: auto; bottom: 14px; }
-body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .45; transform: scale(.8); transform-origin: bottom right; }
 
 /* v0.6 : circuits, modes, Grand Prix */
 .modes, .tracks { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
@@ -131,7 +128,6 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .45; transfo
 .tracks button { display: flex; flex-direction: column; align-items: center; min-width: 76px; }
 .tracks button span { font-size: 22px; }
 .modes button.sel, .tracks button.sel { border-color: #ff5d73; background: #ffe8ee; }
-.tracks.gp button { opacity: .55; pointer-events: none; }
 #gpStand h3 { margin: 10px 0 4px; color: #6a4c93; }
 #gpList { text-align: left; padding: 0; list-style: none; display: grid; gap: 4px; font-weight: 800; }
 #gpList li { display: flex; gap: 10px; align-items: center; background: #f1e8ff; border-radius: 12px; padding: 4px 12px; }
@@ -156,61 +152,11 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .45; transfo
 body:not(.lobby) #setup { display: none; }
 @media (max-width: 700px), (max-height: 500px) { #setup { width: min(300px, 46vw); padding: 8px; } .tracks button { min-width: 60px; padding: 3px 6px; } }
 
-/* v0.8 : Ma ville */
-.city { position: absolute; inset: 0; z-index: 45; display: flex; background: #fffaf2; }
-#cityMap { flex: 1; height: 100%; }
-.cityPanel { width: min(340px, 42vw); padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow: auto; box-shadow: -4px 0 14px rgba(0,0,0,.1); }
-.cityPanel h2 { margin: 0; color: #ff5d73; }
-.cityPanel .row { display: flex; gap: 6px; }
-.cityPanel input { font: inherit; padding: 8px 10px; border-radius: 12px; border: 3px solid #f2c6d6; flex: 1; min-width: 0; }
-#cityResults { list-style: none; padding: 0; margin: 0; max-height: 160px; overflow: auto; }
-#cityResults li { padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; }
-#cityResults li:hover { background: #ffe8ee; }
-.steps { margin: 0; padding-left: 20px; font-size: 13px; }
-.tracks button.osm { position: relative; }
-.tracks button .del { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: #ff5d73; color: #fff; font-size: 12px; line-height: 20px; }
-.tracks button.add { border-style: dashed; border-color: #b388ff; }
-.leaflet-container { font: inherit; }
-.cityPanel > input { flex: none; }
 
-/* v0.8.1 : propositions et dessin */
-.hint1 { margin: 0; font-size: 14px; }
-.props { display: flex; flex-direction: column; gap: 6px; }
-.props button { font: inherit; font-weight: 700; text-align: left; border: 3px solid transparent; border-left: 10px solid var(--c); border-radius: 12px; background: #fff; padding: 8px 10px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.1); }
-.props button.sel { border-color: var(--c); background: #fff7f9; }
-#cityDraw.sel { background: #ff5d73; box-shadow: 0 4px 0 #c9184a; }
-#cityMap.drawing { cursor: crosshair; touch-action: none; }
-#citySizes { justify-content: center; }
-.cityPanel > * { flex: none; }
-.cityPanel .mini.wide { height: 36px; }
 
-/* v0.8.2 : Ma ville compact + couche de dessin */
-.mapWrap { position: relative; flex: 1; height: 100%; }
-.mapWrap #cityMap { position: absolute; inset: 0; }
-#drawLayer { position: absolute; inset: 0; z-index: 1000; touch-action: none; cursor: crosshair; background: rgba(106,76,147,.06); }
-.cityPanel { width: min(300px, 38vw); padding: 10px; gap: 6px; }
-.cityPanel h2 { font-size: 20px; flex: 1; }
-.cityPanel .head { align-items: center; }
-.cityPanel .x { border: 0; background: #ffe8ee; border-radius: 10px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
-.cityPanel .mini { height: 36px; min-width: 36px; }
-.cityPanel .status { font-size: 13px; margin: 0; padding: 5px 8px; }
-.props button { padding: 6px 8px; font-size: 14px; }
 .gum.small { font-size: 15px; padding: 8px 12px; margin: 0; }
-#cityResults:empty { display: none; }
 .hint { font-size: 11px; color: #888; margin: 4px 0; }
 /* téléphone / tablette en portrait : le panneau passe en bas */
-@media (max-width: 760px), (orientation: portrait) {
-  .city { flex-direction: column; }
-  .cityPanel { width: auto; max-height: 46%; box-shadow: 0 -4px 14px rgba(0,0,0,.1); }
-}
-.props { flex-direction: row; flex-wrap: wrap; } .props button { flex: 1; text-align: center; }
 
 /* Villes réelles */
-.cities { display: flex; flex-direction: column; gap: 4px; width: 100%; }
-.cities:empty { display: none; }
-.cities .cityrow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
-.cities .cityrow b { font-size: 13px; margin-right: 2px; }
-.cities button { font: inherit; font-size: 12px; font-weight: 800; border: 3px solid transparent; border-radius: 12px; background: #fff; padding: 4px 8px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
-.cities button.sel { border-color: #ff5d73; background: #ffe8ee; }
-.cities.gp button { opacity: .55; pointer-events: none; }
 #setup > * { flex: none; }

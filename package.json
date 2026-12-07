@@ -3,8 +3,7 @@
   "private": true,
   "description": "Outils de test uniquement — le jeu n'a pas d'étape de build.",
   "scripts": {
-    "test": "node tests/v01.test.mjs && node tests/v02.test.mjs && node tests/v03.test.mjs && node tests/v04.test.mjs && node tests/v05.test.mjs && node tests/v06.test.mjs && node tests/v07.test.mjs && node tests/v08.test.mjs",
-    "cities": "node tools/build-cities.mjs"
+    "test": "node tests/v01.test.mjs && node tests/v02.test.mjs && node tests/v03.test.mjs && node tests/v04.test.mjs && node tests/v05.test.mjs && node tests/v06.test.mjs && node tests/v07.test.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0"

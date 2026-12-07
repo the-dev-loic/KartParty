@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '0.9.1',
+  version: '1.0.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -54,26 +54,6 @@ export const CONFIG = {
   assist: { lookAhead: 12, gain: 2.4, blend: 0.65 }, // aide au pilotage (mode enfant / réglage manette)
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
   tracks: ['prairie', 'plage', 'chateau'],
-  osm: {
-    overpassUrls: ['https://overpass.osm.ch/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
-    nominatimUrl: 'https://nominatim.openstreetmap.org/search',
-    tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    timeoutMs: 15000,
-    roadTypes: ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'primary_link', 'secondary_link', 'tertiary_link'], // pas de « service » (parkings, allées)
-    roadRadius: 1300,         // m autour du point touché : rues chargées une seule fois
-    decorMargin: 120,         // m autour du circuit choisi : bâtiments et arbres
-    lengths: { court: 1000, moyen: 1600, long: 2400 },
-    proposalAttempts: 400, proposalPenalty: 40, drawPenalty: 2, drawSampling: 45,
-    minGap: 30,               // m : deux portions du circuit jamais plus proches (sinon le jeu les confond)
-    minAlongSeparation: 90,   // m le long de la piste à partir desquels on vérifie
-    maxHairpins: 3,
-    maxAreaKm: 2.5,           // côté max de la zone
-    minLength: 500, maxLength: 3500, // m
-    reusePenalty: 6,          // rue déjà prise : 6× plus chère (évite les allers-retours)
-    smoothing: 2, controlSpacing: 16, trackWidth: 14,
-    buildingClearance: 1, maxBuildingPush: 12, decorRadius: 90,
-    elevationUrl: 'https://api.open-meteo.com/v1/elevation', elevationScale: 1.5, maxGrade: 0.14, elevationSmoothing: 3, maxBuildings: 600, maxTrees: 300,
-  },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

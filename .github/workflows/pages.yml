@@ -2,9 +2,6 @@ name: Publier sur GitHub Pages
 on:
   push: { branches: [main] }
   workflow_dispatch: {}
-  workflow_run: # republier après la fabrication des villes (ses commits ne relancent pas ce workflow)
-    workflows: ["Villes réelles"]
-    types: [completed]
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:

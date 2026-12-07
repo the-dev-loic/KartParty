@@ -82,39 +82,4 @@ export function bonbons(ctx) {
   }
 }
 
-// ---------- Ville (OpenStreetMap) : bâtiments extrudés aux couleurs bonbon + arbres ----------
-export function ville(ctx) {
-  const { parts, rng, def, sp } = ctx;
-  const walls = ['#ffc2d1', '#bde0fe', '#fff1c1', '#caffbf', '#e0c3fc', '#ffd6a5', '#a0e7e5', '#fdffb6'];
-  const roofs = ['#ff5d73', '#6a4c93', '#4cc9f0', '#ff9f43', '#7bd389'];
-  for (const bld of def.buildings || []) {
-    const pts = bld.p; if (!pts || pts.length < 3) continue;
-    const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const h = bld.h || 6 + rng() * 6;
-    const g = new THREE.ExtrudeGeometry(shape, { depth: h + 4, bevelEnabled: false }); // 4 m sous le sol : pas de vide en pente
-    g.rotateX(-Math.PI / 2); g.translate(0, -4, 0);
-    parts.push({ geometry: g, color: walls[Math.floor(rng() * walls.length)] });
-    // petit toit plat coloré par-dessus
-    const roof = new THREE.ExtrudeGeometry(shape, { depth: 0.6, bevelEnabled: false }); roof.rotateX(-Math.PI / 2); roof.translate(0, h, 0);
-    parts.push({ geometry: roof, color: roofs[Math.floor(rng() * roofs.length)] });
-  }
-  for (const [x, z] of def.trees || []) {
-    if (sp.locate(x, z).dist < sp.width / 2 + 3) continue;
-    parts.push({ geometry: tr(new THREE.CylinderGeometry(0.3, 0.4, 2.6, 5), x, 1.3, z), color: '#a0704d' });
-    parts.push({ geometry: tr(new THREE.IcosahedronGeometry(1.8, 1), x, 3.6, z), color: '#7bd389' });
-  }
-  // Peu de bâtiments dans OpenStreetMap ici ? On complète avec des maisons cartoon au bord de la route.
-  const wanted = Math.round(sp.length / 30), missing = wanted - (def.buildings?.length || 0);
-  for (let n = 0; n < missing; n++) {
-    const p = ctx.place(3.5, 22); if (!p) continue;
-    const l = sp.locate(p.x, p.z), t = sp.tan[l.i], ang = Math.atan2(t[0], t[1]);
-    const w = 6 + rng() * 5, d = 6 + rng() * 4, h = 4 + rng() * (rng() < 0.2 ? 14 : 4);
-    parts.push({ geometry: tr(new THREE.BoxGeometry(w, h + 3, d), p.x, (h + 3) / 2 - 3, p.z, 1, ang), color: walls[Math.floor(rng() * walls.length)] });
-    const roof = new THREE.ConeGeometry(Math.max(w, d) * 0.75, 3, 4); roof.rotateY(Math.PI / 4);
-    parts.push({ geometry: tr(roof, p.x, h + 1.5, p.z, 1, ang), color: roofs[Math.floor(rng() * roofs.length)] });
-  }
-  // quelques arbres sucettes en plus le long de la piste
-  prairie({ ...ctx, count: Math.round(ctx.count * 0.3) });
-}
-
-export const DECORS = { prairie, plage, bonbons, ville };
+export const DECORS = { prairie, plage, bonbons };
