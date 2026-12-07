@@ -266,6 +266,7 @@ function onPhase(phase) {
   $('views').classList.toggle('lobby', phase === 'lobby');
   $('results').classList.toggle('hidden', phase !== 'results');
   $('count').classList.toggle('hidden', phase !== 'countdown');
+  if (phase === 'countdown') { $('countNum').textContent = ''; document.querySelectorAll('#count .lamps i').forEach(l => l.classList.remove('on')); }
   if (phase === 'race') { for (const { racer } of game.views) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
   if (phase === 'lobby') playMusic('lobby');
   if (phase === 'results') { stopMusic(); sfx.finish(); }
@@ -349,7 +350,7 @@ const itemEmoji = id => game.items.data.items[id]?.emoji || '';
 const ROLL = ['🍄', '🍌', '🟢', '🔴', '⚡', '⭐', '🛡️', '🪙'];
 function updateHud() {
   const ph = game.phase;
-  if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); const txt = n > 0 ? n : 'GO'; if ($('count').textContent !== String(txt)) { $('count').textContent = txt; if (n > 0) sfx.count(); } }
+  if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); const txt = n > 0 ? n : 'GO'; if ($('countNum').textContent !== String(txt)) { $('countNum').textContent = txt; if (n > 0) sfx.count(); document.querySelectorAll('#count .lamps i').forEach((l, k) => l.classList.toggle('on', k < 3 ? n > 0 && k < 4 - n : n <= 0)); } }
   if (ph === 'race') { const hs = game.views.map(v => Math.max(0, v.racer.kart.speed) / CONFIG.kart.maxSpeed); setEngine(hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 0, hs.length > 0); }
   if (ph !== 'race' && ph !== 'countdown') return;
   const all = [...game.racers.values()].sort((a, b) => a.position - b.position);

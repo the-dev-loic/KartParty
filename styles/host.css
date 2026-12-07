@@ -160,3 +160,35 @@ body:not(.lobby) #setup { display: none; }
 
 /* Villes réelles */
 #setup > * { flex: none; }
+
+#players li.off { opacity: .45; }
+.tracks.gp button { opacity: .55; pointer-events: none; }
+
+/* ===== v1.3 : finitions de l'interface ===== */
+:root { --ink: #2b2d42; --cream: #fffaf2; --pink: #ff5d73; --blue: #4cc9f0; --violet: #6a4c93; }
+body { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI Rounded", system-ui, sans-serif; }
+#lobby, #setup, #results, .modal .card { background: linear-gradient(180deg, #fffdf8, #fff3e6); border: 3px solid #ffffff; }
+h1 { font-size: 38px; text-shadow: 0 3px 0 #ffd6e0; letter-spacing: 2px; }
+#code { text-shadow: 0 4px 0 #e6dcff; }
+.gum { background: linear-gradient(180deg, #8fe39f, #5fbf77); }
+.gum:hover { filter: brightness(1.05); }
+/* outils : en bas à droite et discrets pendant la course */
+body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transform: scale(.75); transform-origin: bottom right; }
+/* décompte : feux tricolores + gros chiffre */
+#count { flex-direction: column; gap: 2vmin; font-size: 18vmin; }
+#count .lamps { display: flex; gap: 1.6vmin; background: #2b2d42; padding: 1.4vmin 2vmin; border-radius: 4vmin; box-shadow: 0 1vmin 0 rgba(0,0,0,.25); }
+#count .lamps i { width: 7vmin; height: 7vmin; border-radius: 50%; background: #4a3f48; box-shadow: inset 0 -.8vmin 0 rgba(0,0,0,.3); transition: background .1s; }
+#count .lamps i.on { background: #ff3b3b; box-shadow: 0 0 3vmin #ff3b3b, inset 0 -.8vmin 0 rgba(0,0,0,.2); }
+#count .lamps i.g.on { background: #38e07b; box-shadow: 0 0 3vmin #38e07b, inset 0 -.8vmin 0 rgba(0,0,0,.2); }
+#countNum { animation: pulse 1s ease-out infinite; }
+@keyframes pulse { from { transform: scale(1.35); } to { transform: scale(1); } }
+/* bannières plus vivantes */
+.view .vbanner:not(.hidden) { animation: pop2 .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes pop2 { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* résultats : à droite, le podium 3D reste visible à gauche */
+#results { left: auto; right: 3vw; transform: translateY(-50%); width: min(420px, 40vw); animation: slidein .5s ease-out; }
+@keyframes slidein { from { transform: translate(60px, -50%); opacity: 0; } to { transform: translateY(-50%); opacity: 1; } }
+#resList li:nth-child(1) { background: #fff4c2; } #resList li:nth-child(2) { background: #eef0f6; } #resList li:nth-child(3) { background: #ffe6cf; }
+/* HUD plus lisible */
+.view .vpos { border: 3px solid #fff; } .view .vpos b { text-shadow: 0 3px 0 #ffd6e0; }
+.view .who, .view .vlap, .view .vcoins, .chip.time { border: 2px solid rgba(255,255,255,.9); }

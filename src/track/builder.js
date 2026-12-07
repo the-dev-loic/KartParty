@@ -83,6 +83,51 @@ export function buildTrack(sp, def) {
   const banner = new THREE.BoxGeometry(sp.width + 5, 1.6, 0.6); banner.translate(0, 7, 0); banner.rotateY(ang); banner.translate(p0[0], h0, p0[1]);
   parts.push({ geometry: banner, color: '#ff5d73' });
 
+  // ---------- Bord de piste : pneus et barrières dans les virages, panneaux fléchés, tribune, drapeaux ----------
+  const hAt = i => (sp.h ? sp.h[((i % sp.N) + sp.N) % sp.N] : 0);
+  const at = (i, off) => { const k = ((i % sp.N) + sp.N) % sp.N, p = sp.pts[k], t = sp.tan[k]; return { x: p[0] - t[1] * off, z: p[1] + t[0] * off, y: hAt(k), ang: Math.atan2(t[0], t[1]) }; };
+  const turnAt = i => { const a = sp.tan[((i - 12) % sp.N + sp.N) % sp.N], b = sp.tan[(i + 12) % sp.N]; return Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]); };
+  const tyreColors = ['#2b2d42', '#ffffff', '#ff5d73'];
+  let lastSign = -999;
+  for (let i = 0; i < sp.N; i += 4) {
+    const tr2 = turnAt(i);
+    if (Math.abs(tr2) < 0.55 || i < 20) continue;
+    const outside = tr2 > 0 ? -1 : 1, q = at(i, outside * (W + C.curbWidth + 2.2));
+    // pile de pneus
+    for (let h = 0; h < 2; h++) parts.push({ geometry: new THREE.TorusGeometry(0.55, 0.28, 6, 10).rotateX(Math.PI / 2).translate(q.x, q.y + 0.28 + h * 0.5, q.z), color: tyreColors[(i / 4 + h) % 3] });
+    // panneau fléché avant le virage (un par virage)
+    if (i - lastSign > 60) {
+      lastSign = i;
+      const sgn = at(i - 26, outside * (W + C.curbWidth + 3.5));
+      const board = new THREE.BoxGeometry(3.2, 1.2, 0.2); board.translate(0, 1.6, 0); board.rotateY(sgn.ang); board.translate(sgn.x, sgn.y, sgn.z);
+      parts.push({ geometry: board, color: '#ffd23f' });
+      for (const px of [-1.2, 1.2]) parts.push({ geometry: new THREE.CylinderGeometry(0.08, 0.08, 1.2, 5).translate(px, 0.6, 0).rotateY(sgn.ang).translate(sgn.x, sgn.y, sgn.z), color: '#2b2d42' });
+      for (let c = -1; c <= 1; c++) { // chevrons ▶ dans le sens du virage
+        const tri = new THREE.ConeGeometry(0.45, 0.7, 3); tri.rotateZ(tr2 > 0 ? Math.PI / 2 : -Math.PI / 2); tri.scale(1, 1, 0.3);
+        tri.translate(c * 0.95, 1.6, -0.15); tri.rotateY(sgn.ang + Math.PI); tri.translate(sgn.x, sgn.y, sgn.z);
+        parts.push({ geometry: tri, color: '#2b2d42' });
+      }
+    }
+  }
+  // drapeaux colorés le long de la ligne droite de départ
+  const flagC = ['#ff5d73', '#4cc9f0', '#ffd23f', '#7bd389', '#b388ff'];
+  for (let i = -70, n = 0; i <= 40; i += 10, n++) for (const side of [-1, 1]) {
+    const q = at(i, side * (W + C.curbWidth + 1.8));
+    parts.push({ geometry: new THREE.CylinderGeometry(0.07, 0.07, 4.5, 5).translate(q.x, q.y + 2.25, q.z), color: '#ffffff' });
+    const f = new THREE.BoxGeometry(0.05, 0.9, 1.3); f.translate(0, 4, 0.7); f.rotateY(q.ang); f.translate(q.x, q.y, q.z);
+    parts.push({ geometry: f, color: flagC[(n + (side > 0 ? 2 : 0)) % flagC.length] });
+  }
+  // tribune avec le public, juste avant la ligne
+  { const q = at(-25, -(W + C.curbWidth + 9)), stand = [];
+    for (let r = 0; r < 4; r++) {
+      stand.push({ geometry: new THREE.BoxGeometry(26, 1, 2.2).translate(0, 0.5 + r * 1, -r * 2.2), color: r % 2 ? '#e0c3fc' : '#ffffff' });
+      for (let c = 0; c < 18; c++) stand.push({ geometry: new THREE.SphereGeometry(0.42, 7, 5).translate(-12 + c * 1.42 + (r % 2) * 0.6, 1.5 + r, -r * 2.2), color: flagC[(c * 7 + r * 3) % flagC.length] });
+    }
+    stand.push({ geometry: new THREE.BoxGeometry(27, 0.3, 10).translate(0, 7.2, -3.3), color: '#ff5d73' });
+    for (const px of [-13, 13]) stand.push({ geometry: new THREE.CylinderGeometry(0.2, 0.2, 7, 6).translate(px, 3.5, -7.5), color: '#ffffff' });
+    for (const st of stand) { st.geometry.rotateY(q.ang + Math.PI / 2); st.geometry.translate(q.x, q.y, q.z); parts.push(st); }
+  }
+
   // Décor du thème (jamais sur la piste)
   const rng = mulberry(def.seed || 42);
   const bounds = { minX, maxX, minZ, maxZ };
@@ -103,5 +148,13 @@ export function buildTrack(sp, def) {
     g.translate(0, sp.heightAt(cx, cz) - 0.6, 0);
   }
   group.add(new THREE.Mesh(mergeColored(parts), vc));
+  // Feux de départ sur la banderole : 3 rouges puis vert
+  const lights = [];
+  for (let k = 0; k < 4; k++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({ color: '#40323a' }));
+    m.position.set(-2.4 + k * 1.6, 7, -0.35); m.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang); m.position.x += p0[0]; m.position.z += p0[1]; m.position.y += h0;
+    group.add(m); lights.push(m);
+  }
+  group.userData.lights = lights;
   return group;
 }

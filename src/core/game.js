@@ -5,11 +5,13 @@ import { CONFIG } from './config.js';
 import { buildSpline } from '../track/spline.js';
 import { buildTrack } from '../track/builder.js';
 import { createKart, stepKart, makeKartMesh, updateKartMesh } from '../race/kart.js';
+import { setKartDetail } from '../race/kartModel.js';
 import { createLapState, updateLap, rank } from '../race/ranking.js';
 import { createBrain, botInput } from '../race/bots.js';
 import { createItems } from '../race/items.js';
 import { createSky } from '../render/sky.js';
 import { createParticles, CONFETTI } from '../render/particles.js';
+import { toonColors, mergeColored, withOutline } from '../render/style.js';
 
 const STEP = 1 / 60;
 
@@ -37,6 +39,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); fx.clear();
     hemi.groundColor.set(def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
+    buildPodium();
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
     items.setEnabled(opts.items);
     for (const r of racers.values()) placeOnGrid(r);
@@ -49,6 +52,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   let viewIds = [];          // karts qui ont une vue, dans l'ordre (max 4)
   let phase = 'lobby', phaseTime = 0, raceTime = 0, firstFinish = 0, acc = 0, laps = CONFIG.race.laps;
   let ghost = null; // { frames, mesh }
+  const podiumCam = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  let podium = null;
   const opts = { speedMul: 1, items: true, kid: false, ghost: true };
   await loadTrack('prairie');
 
@@ -68,7 +73,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
     items.resetKart(r.kart); r.kart.classMul = opts.speedMul; r.prevUse = 0; r.botUseAt = 0; r.trace = [];
-    r.cam.snap = true;
+    r.cam.snap = true; r.podium = false;
     updateKartMesh(r.mesh, r.kart, 0, sp);
   }
   function syncPlayers(players) {
@@ -203,6 +208,11 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
 
   function render(dt) {
     renderer.setScissorTest(true);
+    if (phase === 'results' && podium) {
+      podiumCam.aspect = W / H; podiumCam.updateProjectionMatrix(); sky.follow(podiumCam); fx.setScale(H * renderer.getPixelRatio());
+      renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.render(scene, podiumCam);
+      return;
+    }
     if (!viewIds.length) {
       const p = sp.pts[0];
       overview.aspect = W / H; overview.updateProjectionMatrix();
@@ -217,6 +227,8 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       const x = Math.round(q.x * W), w = Math.round(q.w * W), h = Math.round(q.h * H), y = Math.round(H - (q.y + q.h) * H);
       r.cam.camera.aspect = w / h; r.cam.camera.updateProjectionMatrix();
       sky.follow(r.cam.camera); fx.setScale(h * renderer.getPixelRatio());
+      const cp = r.cam.camera.position;
+      for (const o of racers.values()) { const d2 = (o.mesh.position.x - cp.x) ** 2 + (o.mesh.position.z - cp.z) ** 2; o.mesh.visible = o === r || d2 > 20; setKartDetail(o.mesh, d2); } // un kart collé à la caméra masquerait la vue ; détail selon la distance
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       renderer.render(scene, r.cam.camera);
     });
@@ -263,10 +275,54 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     ghost.mesh.rotation.y = a[2] + dh * u;
   }
 
+  // ---------- Podium 3D (fin de course) ----------
+  function buildPodium() {
+    // un endroit dégagé à côté de la ligne de départ
+    const p0 = sp.pts[0], t0 = sp.tan[0];
+    let off = sp.width / 2 + 90, x = 0, z = 0; // loin du décor (les arbres s'arrêtent à ~50 m de la piste)
+    for (let tries = 0; tries < 12; tries++, off += 15) { x = p0[0] - t0[1] * off; z = p0[1] + t0[0] * off; if (sp.locate(x, z).dist > 80) break; }
+    const y = sp.hasRelief ? sp.heightAt(x, z) : 0, ang = Math.atan2(t0[0], t0[1]);
+    const steps = [[0, 2.6, '#ffd23f'], [-4.2, 1.7, '#d9d9e3'], [4.2, 1.1, '#ff9f43']]; // 1er, 2e, 3e
+    const parts = [];
+    for (const [sx, h, c] of steps) {
+      parts.push({ geometry: new THREE.BoxGeometry(4, h, 4).translate(sx, h / 2, 0), color: c });
+      parts.push({ geometry: new THREE.BoxGeometry(4.2, 0.25, 4.2).translate(sx, h, 0), color: '#ffffff' });
+    }
+    parts.push({ geometry: new THREE.CylinderGeometry(9, 9.5, 0.3, 24).translate(0, 0.15, 0), color: '#ff8fab' });
+    const mesh = withOutline(new THREE.Mesh(mergeColored(parts), toonColors()));
+    const g = new THREE.Group(); g.add(mesh); g.position.set(x, y, z); g.rotation.y = ang + Math.PI / 2;
+    scene.add(g);
+    if (podium) scene.remove(podium.group);
+    podium = { group: g, steps: steps.map(([sx, h]) => new THREE.Vector3(sx, h, 0)) };
+    // caméra devant le podium
+    const up = new THREE.Vector3(0, 1, 0), front = new THREE.Vector3(0, 6, 21).applyAxisAngle(up, g.rotation.y), aim = new THREE.Vector3(3.5, 2.6, 0).applyAxisAngle(up, g.rotation.y);
+    podiumCam.position.set(x + front.x, y + front.y, z + front.z);
+    podiumCam.lookAt(x + aim.x, y + aim.y, z + aim.z); // podium à gauche, le panneau des résultats à droite
+  }
+  function placePodium(dt) {
+    const top = [...racers.values()].sort((a, b) => a.position - b.position).slice(0, 3);
+    top.forEach((r, i) => {
+      const w = podium.steps[i].clone().applyMatrix4(podium.group.matrixWorld);
+      r.mesh.position.copy(w); r.mesh.rotation.set(0, podium.group.rotation.y + Math.PI, 0); // face à la caméra
+      r.kart.celebrate = Math.max(r.kart.celebrate || 0, 1); r.kart.steerIn = 0;
+      r.podium = true;
+    });
+    if (Math.random() < dt * 8) fx.emit(podium.group.position.x + (Math.random() - 0.5) * 10, podium.group.position.y + 9, podium.group.position.z + (Math.random() - 0.5) * 6, { vy: 1, spread: 2, color: CONFETTI[Math.floor(Math.random() * 6)], size: 0.4, life: 3, gravity: 3, growth: 1 });
+  }
+
+  // Feux de départ : un rouge par seconde du décompte, puis tout vert
+  function updateLights() {
+    const L = trackGroup?.userData.lights; if (!L) return;
+    const n = phase === 'countdown' ? Math.min(3, Math.floor(phaseTime) + 1) : 0, go = phase === 'race' && phaseTime < 2.5;
+    L.forEach((m, k) => m.material.color.set(go ? (k === 3 ? '#38e07b' : '#40323a') : k < n && k < 3 ? '#ff3b3b' : '#40323a'));
+  }
+
   function frame(dt) {
+    updateLights();
     acc += Math.min(dt, 0.1);
     while (acc >= STEP) { simulate(STEP); acc -= STEP; }
-    for (const r of racers.values()) { updateKartMesh(r.mesh, r.kart, dt, sp); emitEffects(r, dt); }
+    for (const r of racers.values()) { r.mesh.visible = true; if (phase === 'results' && r.podium) continue; updateKartMesh(r.mesh, r.kart, dt, sp); emitEffects(r, dt); }
+    if (phase === 'results' && podium) placePodium(dt);
     updateGhost(); sky.update(dt); fx.update(dt);
     render(dt);
   }

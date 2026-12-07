@@ -77,3 +77,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fffaf2; fon
 .pad-btn.item.has { animation: glow 0.8s ease-in-out infinite alternate; }
 @keyframes glow { from { filter: brightness(1); } to { filter: brightness(1.25) drop-shadow(0 0 10px #ffd23f); } }
 .coins { font-weight: 800; }
+
+/* ===== v1.3 : manette plus jolie ===== */
+html, body { background: radial-gradient(circle at 20% 10%, #fff3f6 0, #fffaf2 40%, #f1f7ff 100%); font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+body::before { content: ''; position: fixed; inset: 0; background-image: radial-gradient(rgba(255,93,115,.08) 2px, transparent 2px); background-size: 26px 26px; pointer-events: none; }
+#join h1 { font-size: 34px; text-shadow: 0 3px 0 #ffd6e0; letter-spacing: 1px; }
+.pad-btn { position: relative; overflow: hidden; border: 4px solid rgba(255,255,255,.85); text-shadow: 0 2px 0 rgba(0,0,0,.18); box-shadow: 0 7px 0 rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.08); }
+.pad-btn::after { content: ''; position: absolute; left: 10%; right: 10%; top: 5%; height: 18%; max-height: 34px; border-radius: 40px; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0)); pointer-events: none; }
+.pad-btn.on { box-shadow: 0 2px 0 rgba(0,0,0,.18); filter: brightness(1.12) saturate(1.1); }
+.arrow { background: linear-gradient(180deg, #7aa8ff, #5b7cf0); }
+.gas { background: linear-gradient(180deg, #8fe39f, #4fb86a); }
+.brake { background: linear-gradient(180deg, #ffb870, #ff8c3a); }
+.drift { background: linear-gradient(180deg, #67e0d6, #2fb8b0); }
+.item { background: linear-gradient(180deg, #c9a6ff, #9a6cf0); }
+.pad-btn small { font-size: 14px; letter-spacing: .5px; }
+#pad header .me { box-shadow: 0 3px 0 rgba(0,0,0,.15); border: 2px solid #fff; }
+.gum { background: linear-gradient(180deg, #ff7a8c, #ff5d73); }
+.chars button, .choice .opt, #join input { border-width: 3px; }
+.panel { background: linear-gradient(180deg, rgba(255,250,242,.97), rgba(241,247,255,.97)); }
+.wheel-ring { background: radial-gradient(circle, #fff 0 35%, transparent 36%); }

@@ -10,22 +10,33 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
 
   // ---------- Boîtes ----------
   const boxGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
-  const boxMats = ['#ff5d73', '#ffd23f', '#4cc9f0', '#7bd389', '#b388ff'].map(c => toon(c, { transparent: true, opacity: 0.9 }));
+  const boxColors = ['#ff5d73', '#ffd23f', '#4cc9f0', '#7bd389', '#b388ff'];
   const qTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 32, 36); return new THREE.CanvasTexture(c); })();
   const qMat = new THREE.MeshBasicMaterial({ map: qTex, transparent: true, depthWrite: false });
   const boxes = [];
+  const nBoxes = I.boxRows.length * I.boxesPerRow;
+  // Toutes les boîtes en 2 appels de rendu : cubes colorés + faces « ? » (instances)
+  const cubeInst = new THREE.InstancedMesh(boxGeo, toon('#ffffff', { transparent: true, opacity: 0.9 }), nBoxes);
+  const qGeo = mergeQ(); const qInst = new THREE.InstancedMesh(qGeo, qMat, nBoxes);
+  group.add(cubeInst, qInst);
+  function mergeQ() { const a = new THREE.PlaneGeometry(1.2, 1.2).translate(0, 0, 0.76), b = new THREE.PlaneGeometry(1.2, 1.2).rotateY(Math.PI).translate(0, 0, -0.76); const g = new THREE.BufferGeometry(); for (const n of ['position', 'uv', 'normal']) { const A = a.attributes[n].array, B = b.attributes[n].array, C = new Float32Array(A.length + B.length); C.set(A); C.set(B, A.length); g.setAttribute(n, new THREE.BufferAttribute(C, a.attributes[n].itemSize)); } const ia = a.index.array, ib = b.index.array, off = a.attributes.position.count; g.setIndex([...ia, ...Array.from(ib, v => v + off)]); return g; }
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  function syncBoxes() {
+    boxes.forEach((b, i) => { const m = b.mesh; m.updateMatrix(); const M = m.visible ? m.matrix : zero; cubeInst.setMatrixAt(i, M); qInst.setMatrixAt(i, M); });
+    cubeInst.instanceMatrix.needsUpdate = true; qInst.instanceMatrix.needsUpdate = true;
+  }
   for (const f of I.boxRows) {
     const i = Math.floor(f * sp.N), p = sp.pts[i], t = sp.tan[i], nx = -t[1], nz = t[0];
     for (let k = 0; k < I.boxesPerRow; k++) {
       const off = (k - (I.boxesPerRow - 1) / 2) * (sp.width - 3) / (I.boxesPerRow - 1);
-      const m = new THREE.Mesh(boxGeo, boxMats[k % boxMats.length]);
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), qMat); q.position.z = 0.76; m.add(q);
-      const q2 = q.clone(); q2.rotation.y = Math.PI; q2.position.z = -0.76; m.add(q2);
+      const m = new THREE.Object3D(); m.userData.color = boxColors[k % boxColors.length]; // position/rotation/visible → recopiés dans les instances
       m.position.set(p[0] + nx * off, 1.2 + (sp.h ? sp.h[i] : 0), p[1] + nz * off);
-      group.add(m);
       boxes.push({ mesh: m, x: m.position.x, z: m.position.z, respawn: 0 });
     }
   }
+
+  boxes.forEach((b, i) => cubeInst.setColorAt(i, new THREE.Color(b.mesh.userData.color)));
+  syncBoxes();
 
   // ---------- Projectiles / objets posés ----------
   let enabled = true;
@@ -123,6 +134,7 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
         break;
       }
     }
+    syncBoxes();
     // états des karts
     for (const r of list) {
       const k = r.kart;
@@ -167,9 +179,9 @@ export function createItems(scene, sp, data, { onEvent } = {}) {
     }
   }
 
-  function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } for (const r of racers.values()) resetKart(r.kart); }
+  function reset(racers) { for (const th of [...things]) remove(th); for (const b of boxes) { b.respawn = 0; b.mesh.visible = true; } syncBoxes(); for (const r of racers.values()) resetKart(r.kart); }
 
   function dispose() { scene.remove(group); }
-  function setEnabled(v) { enabled = !!v; for (const b of boxes) b.mesh.visible = enabled && b.respawn <= 0; if (!enabled) for (const th of [...things]) remove(th); }
+  function setEnabled(v) { enabled = !!v; for (const b of boxes) b.mesh.visible = enabled && b.respawn <= 0; syncBoxes(); if (!enabled) for (const th of [...things]) remove(th); }
   return { update, use, reset, resetKart, roll, hit, dispose, setEnabled, get enabled() { return enabled; }, get things() { return things; }, boxes, data };
 }

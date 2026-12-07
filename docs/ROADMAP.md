@@ -91,7 +91,12 @@
 - Poussière dans l'herbe, fumée de dérapage, flammes du turbo, étoiles quand on est touché, confettis à l'arrivée
 - Vraie banane et carapaces à motifs
 
+### v1.3 — Circuits et interface
+- Bord de piste : piles de pneus, panneaux fléchés avant les virages, drapeaux, tribune avec public ; **collines** sur les 3 circuits
+- **Feux de départ** sur la banderole et à l'écran ; **podium 3D** avec les 3 premiers qui sautent de joie sous les confettis
+- Interface plus soignée (écran et manette), musique plus entraînante (batterie, basse, mélodies)
+- Plus fluide à 4 joueurs (boîtes regroupées, détail réduit au loin)
+
 ## À faire
-1. **Esthétique** (v1.1+) : karts et persos, ciel/lumière/contours, effets, circuits soignés, interface et podium
 2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
 2. Plus tard : bataille de ballons, classement en ligne (Supabase), relais WebSocket si WebRTC bloqué

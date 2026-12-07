@@ -69,34 +69,50 @@ export function setEngine(speedFrac, on) {
   engine.g.gain.setTargetAtTime(on ? 0.05 + speedFrac * 0.05 : 0, t, 0.15);
 }
 
-// ---------- Musique : petite boucle joyeuse, une ambiance par circuit ----------
+// ---------- Musique : petites chansons joyeuses (batterie, basse, accords, mélodie), une par circuit ----------
+// Les mélodies sont des degrés de la gamme majeure (0 = do) ; null = silence. 16 croches par mesure, 4 mesures.
 const SONGS = {
-  prairie: { bpm: 132, scale: [0, 2, 4, 7, 9], root: 60, lead: 'square', prog: [0, 5, 3, 4] },
-  plage:   { bpm: 118, scale: [0, 2, 4, 7, 9], root: 62, lead: 'triangle', prog: [0, 3, 4, 3] },
-  chateau: { bpm: 140, scale: [0, 3, 5, 7, 10], root: 64, lead: 'square', prog: [0, 4, 5, 3] },
-  ville:   { bpm: 126, scale: [0, 2, 3, 7, 8], root: 57, lead: 'sawtooth', prog: [0, 3, 4, 2] },
-  lobby:   { bpm: 100, scale: [0, 2, 4, 7, 9], root: 65, lead: 'triangle', prog: [0, 4, 3, 4] },
+  prairie: { bpm: 140, root: 60, lead: 'square', prog: [0, 4, 5, 3],
+    mel: [0,null,2,4, 4,null,2,0, 1,null,1,2, 4,null,null,null, 4,null,5,6, 7,null,6,4, 5,null,4,2, 1,null,null,null,
+          0,null,2,4, 4,null,2,0, 1,null,1,2, 4,null,4,5, 7,null,6,5, 4,null,2,1, 2,null,1,0, 0,null,null,null] },
+  plage:   { bpm: 120, root: 62, lead: 'triangle', prog: [0, 3, 4, 3],
+    mel: [4,null,4,5, 4,null,2,null, 0,null,2,4, 5,null,null,null, 5,null,5,6, 5,null,4,null, 2,null,4,5, 4,null,null,null,
+          7,null,6,5, 4,null,5,null, 4,null,2,0, 1,null,null,null, 2,null,4,5, 4,null,2,null, 1,null,0,1, 0,null,null,null] },
+  chateau: { bpm: 150, root: 64, lead: 'square', prog: [0, 5, 3, 4],
+    mel: [7,6,7,null, 4,null,2,null, 5,4,5,null, 2,null,0,null, 3,null,4,5, 6,null,5,4, 4,null,5,null, 7,null,null,null,
+          7,6,7,null, 9,null,7,null, 8,7,8,null, 5,null,3,null, 4,null,5,6, 7,null,6,5, 4,null,2,null, 0,null,null,null] },
+  lobby:   { bpm: 104, root: 65, lead: 'triangle', prog: [0, 4, 3, 4],
+    mel: [0,null,null,4, null,null,2,null, 3,null,null,2, 1,null,null,null, 0,null,null,4, null,null,5,null, 4,null,2,null, 0,null,null,null,
+          0,null,null,4, null,null,2,null, 3,null,null,5, 4,null,null,null, 2,null,1,null, 0,null,1,null, 2,null,1,null, 0,null,null,null] },
 };
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const deg = (root, d) => root + MAJOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
 let music = null;
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function kick(t) { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + 0.2); }
 export function playMusic(name) {
   if (!ctx) return;
   if (music?.name === name) return;
   stopMusic();
-  const S = SONGS[name] || SONGS.prairie, beat = 60 / S.bpm / 2; // croches
-  let step = 0, next = ctx.currentTime + 0.1, seed = name.length * 7;
-  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-  const melody = Array.from({ length: 32 }, (_, i) => (i % 8 === 7 ? null : S.scale[Math.floor(rnd() * S.scale.length)] + (rnd() < 0.25 ? 12 : 0)));
+  const S = SONGS[name] || SONGS.prairie, step16 = 60 / S.bpm / 4;
+  let step = 0, next = ctx.currentTime + 0.1;
   const timer = setInterval(() => {
     while (next < ctx.currentTime + 0.25) {
-      const bar = Math.floor(step / 8) % S.prog.length, chordRoot = S.root - 12 + S.prog[bar] * (S.prog[bar] > 5 ? 1 : 2) % 12;
-      if (step % 2 === 0) tone({ f: midi(chordRoot - 12 + (step % 4 === 0 ? 0 : 7)), type: 'triangle', t: beat * 1.6, v: 0.22, delay: next - ctx.currentTime, out: musicGain });
-      const n = melody[step % 32];
-      if (n !== null && step % 1 === 0 && (step % 3 !== 2)) tone({ f: midi(S.root + n), type: S.lead, t: beat * 0.9, v: 0.07, delay: next - ctx.currentTime, out: musicGain });
-      if (step % 4 === 2) noise({ t: 0.05, v: 0.06, f: 6000, delay: next - ctx.currentTime });
-      next += beat; step++;
+      const d = next - ctx.currentTime, bar = Math.floor(step / 16) % 4, chord = S.prog[bar], s16 = step % 16;
+      // batterie : grosse caisse sur les temps, caisse claire sur 2 et 4, charleston sur les croches
+      if (s16 % 4 === 0) kick(next);
+      if (s16 === 4 || s16 === 12) noise({ t: 0.12, v: 0.14, f: 2500, delay: d });
+      if (s16 % 2 === 0) noise({ t: 0.03, v: 0.04, f: 8000, delay: d });
+      // basse : fondamentale / quinte en croches
+      if (s16 % 2 === 0) tone({ f: midi(deg(S.root - 24, chord + (s16 % 8 === 6 ? 4 : 0))), type: 'triangle', t: step16 * 1.8, v: 0.28, delay: d, out: musicGain });
+      // accords en petites notes piquées
+      if (s16 % 4 === 2) for (const k of [0, 2, 4]) tone({ f: midi(deg(S.root - 12, chord + k)), type: 'square', t: step16 * 0.9, v: 0.025, delay: d, out: musicGain });
+      // mélodie
+      const n = S.mel[step % S.mel.length];
+      if (n !== null && n !== undefined) tone({ f: midi(deg(S.root, n)), type: S.lead, t: step16 * 1.7, v: 0.075, delay: d, out: musicGain });
+      next += step16; step++;
     }
-  }, 60);
+  }, 50);
   music = { name, timer };
 }
 export function stopMusic() { if (music) { clearInterval(music.timer); music = null; } }

@@ -109,7 +109,8 @@ export function makeKartModel(color, character) {
   const sparks = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), sparkMat); m.position.set(s * 1.05, 0.15, 1.45); m.visible = false; root.add(m); return m; });
   const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.4, 18, 12), new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.25, depthWrite: false }));
   bubble.position.y = 1.1; bubble.visible = false; root.add(bubble);
-  Object.assign(root.userData, { chassis, body, driver, head, wheels, steer, sparks, sparkMat, bubble, tintMats: [bodyMat, driverMat], color, t: Math.random() * 10, steerS: 0, celebrate: 0 });
+  const outlines = []; root.traverse(o => { if (o.material?.side === THREE.BackSide && o.material.type === 'MeshBasicMaterial' && o !== bubble) outlines.push(o); });
+  Object.assign(root.userData, { outlines, chassis, body, driver, head, wheels, steer, sparks, sparkMat, bubble, tintMats: [bodyMat, driverMat], color, t: Math.random() * 10, steerS: 0, celebrate: 0 });
   return root;
 }
 
@@ -131,4 +132,13 @@ export function animateKartModel(m, k, dt, speedFrac) {
   // étoile : arc-en-ciel
   if (k.star > 0) { const c = new THREE.Color().setHSL((u.t * 2) % 1, 0.85, 0.65); for (const mt of u.tintMats) mt.color.copy(c); u.starOn = true; }
   else if (u.starOn) { for (const mt of u.tintMats) mt.color.set('#ffffff'); u.starOn = false; }
+}
+
+// Niveau de détail selon la distance à la caméra de la vue en cours : moins d'appels de rendu à 4 joueurs.
+export function setKartDetail(m, dist2) {
+  const u = m.userData, far = dist2 > 35 * 35, veryFar = dist2 > 80 * 80;
+  if (u.lod === (veryFar ? 2 : far ? 1 : 0)) return;
+  u.lod = veryFar ? 2 : far ? 1 : 0;
+  for (const o of u.outlines) o.visible = !far;
+  for (const w of u.wheels) w.visible = !veryFar;
 }
