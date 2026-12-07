@@ -14,6 +14,7 @@
   <script src="vendor/peerjs.min.js"></script>
   <script src="kp-server.js"></script>
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+  <script>if (location.protocol === 'file:') addEventListener('DOMContentLoaded', () => { document.body.innerHTML = '<div style="font:18px/1.5 system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:24px 28px;border-radius:18px;background:#fff;color:#222;box-shadow:0 10px 40px rgba(0,0,0,.2)"><h2 style="margin-top:0">🏁 Kart Party ne s’ouvre pas comme ça</h2><p>Ce fichier ne marche pas en double-cliquant dessus : il faut passer par le petit serveur.</p><ol><li>Double-clique sur <b>start.bat</b> (Mac / Linux : <b>sh start.sh</b>) dans le dossier du jeu.</li><li>Le navigateur s’ouvre tout seul sur <b>http://localhost:8080</b>.</li></ol><p style="opacity:.7">Il faut <a href="https://nodejs.org/fr/download">Node.js</a> (version LTS) installé une fois. Sans rien installer : <a href="https://the-dev-loic.github.io/KartParty/">version en ligne</a>.</p></div>'; });</script>
 </head>
 <body>
   <canvas id="scene"></canvas>

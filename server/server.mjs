@@ -1,5 +1,5 @@
 // Kart Party — serveur local (aucune dépendance, Node 18+).
-//   node server/server.mjs            → http://localhost:8080
+//   start.bat (Windows) · sh start.sh (Mac/Linux) · ou node server/server.mjs → http://localhost:8080
 //   PORT=9000 node server/server.mjs  → autre port
 // Il sert le jeu (dossier parent) et relaie les messages en WebSocket entre l'écran hôte et les joueurs.
 // Les autres PC de ton réseau ouvrent http://<ip-affichée>:8080/play.html ; pour Internet, voir server/LISEZMOI.md.
@@ -9,9 +9,10 @@ import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join, normalize, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exec } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = Number(process.env.PORT) || 8080;
+let PORT = Number(process.env.PORT) || 8080;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 // ---------- Fichiers ----------
@@ -113,10 +114,22 @@ server.on('upgrade', (req, socket) => {
 });
 
 const log = s => console.log(new Date().toLocaleTimeString('fr-CH'), s);
+// Port déjà pris (jeu déjà lancé, autre logiciel) : on essaie les suivants.
+let tries = 0;
+server.on('error', err => {
+  if (err.code === 'EADDRINUSE' && tries++ < 10) { console.log(`  Port ${PORT} déjà utilisé, essai du ${PORT + 1}…`); PORT++; return setTimeout(() => server.listen(PORT), 100); }
+  console.error(`\n[ERREUR] Le serveur n'a pas pu démarrer : ${err.message}\n`); process.exit(1);
+});
 server.listen(PORT, () => {
   const ips = Object.values(networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
-  console.log(`\n🏁 Kart Party — serveur lancé\n`);
-  console.log(`  Écran (ce PC)      : http://localhost:${PORT}/`);
-  for (const ip of ips) console.log(`  Autres PC (réseau) : http://${ip}:${PORT}/play.html   ·   téléphones : http://${ip}:${PORT}/pad.html`);
-  console.log(`\n  Pour jouer par Internet : voir server/LISEZMOI.md (tunnel gratuit).\n  Ctrl+C pour arrêter.\n`);
+  console.log(`\n🏁 Kart Party est lancé !  (laisse cette fenêtre ouverte, Ctrl+C ou fermer = arrêter)\n`);
+  console.log(`  Écran hôte (ce PC)  : http://localhost:${PORT}/`);
+  for (const ip of ips) console.log(`  Pour tes amis       : http://${ip}:${PORT}/play.html   (téléphones : http://${ip}:${PORT}/pad.html)`);
+  if (!ips.length) console.log('  (aucun réseau détecté : seuls les joueurs sur ce PC peuvent jouer)');
+  console.log(`\n  Tes amis ne se connectent pas ? Clic droit sur ouvrir-pare-feu.bat → « Exécuter en tant qu'administrateur ».`);
+  console.log(`  Jouer par Internet : voir server/LISEZMOI.md (tunnel gratuit).\n`);
+  if (process.env.KP_OPEN) { // ouvre le navigateur seulement maintenant que le serveur répond
+    const url = `http://localhost:${PORT}/`;
+    exec(process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`, () => {});
+  }
 });

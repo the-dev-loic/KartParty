@@ -117,3 +117,6 @@
 - L'écran choisit 📱 Téléphones ou 🌐 En ligne ; en ligne, chaque PC a sa propre vue (`play.html`), clavier, HUD, reconnexion.
 - Corrigé : Grand Prix lancé juste après le choix du mode pouvait partir sur l'ancien circuit.
 - Suite possible : prédiction locale du kart (moins de latence ressentie), chat/emoji, salon visible depuis plusieurs écrans.
+
+## v2.2.1 — Lancement façon CubeFront ✅
+- `start.bat` / `start.sh` à la racine (vérifie Node, ouvre le navigateur une fois le serveur prêt), `ouvrir-pare-feu.bat`, port libre trouvé tout seul, message clair si on ouvre index.html en double-clic.
