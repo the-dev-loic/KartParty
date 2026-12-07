@@ -20,7 +20,8 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.endsWith('/kp-server.js')) { // présent seulement ici : les pages passent en mode WebSocket
     res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-store' });
-    return res.end('window.KP_WS = true;');
+    const ips = lanIps(); // adresses de ce PC sur le réseau : l'écran les affiche (QR + lien) au lieu de « localhost »
+    return res.end(`window.KP_WS = true; window.KP_LAN = ${JSON.stringify(ips.map(ip => `http://${ip}:${PORT}/`))};`);
   }
   let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
   if (path === '' || path.endsWith('/')) path += 'index.html';
@@ -113,6 +114,13 @@ server.on('upgrade', (req, socket) => {
   }
 });
 
+function lanIps() {
+  const all = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list || []).filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, ip: a.address })));
+  // les vraies cartes réseau d'abord (Wi-Fi / Ethernet en 192.168.x.x ou 10.x), les cartes virtuelles (VirtualBox, WSL, VPN…) à la fin
+  const virt = n => /virtual|vbox|vmware|wsl|hyper-v|vethernet|docker|tailscale|zerotier|loopback/i.test(n);
+  const score = a => (virt(a.name) ? 10 : 0) + (a.ip.startsWith('192.168.') ? 0 : a.ip.startsWith('10.') ? 1 : 2);
+  return all.sort((a, b) => score(a) - score(b)).map(a => a.ip);
+}
 const log = s => console.log(new Date().toLocaleTimeString('fr-CH'), s);
 // Port déjà pris (jeu déjà lancé, autre logiciel) : on essaie les suivants.
 let tries = 0;
@@ -121,7 +129,7 @@ server.on('error', err => {
   console.error(`\n[ERREUR] Le serveur n'a pas pu démarrer : ${err.message}\n`); process.exit(1);
 });
 server.listen(PORT, () => {
-  const ips = Object.values(networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
+  const ips = lanIps();
   console.log(`\n🏁 Kart Party est lancé !  (laisse cette fenêtre ouverte, Ctrl+C ou fermer = arrêter)\n`);
   console.log(`  Écran hôte (ce PC)  : http://localhost:${PORT}/`);
   for (const ip of ips) console.log(`  Pour tes amis       : http://${ip}:${PORT}/play.html   (téléphones : http://${ip}:${PORT}/pad.html)`);

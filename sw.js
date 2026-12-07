@@ -1,6 +1,6 @@
 // Service worker : réseau d'abord (toujours la dernière version), cache en secours.
 // Le jeu a besoin d'Internet pour relier les téléphones, mais l'appli s'ouvre même avec un réseau capricieux.
-const CACHE = 'kartparty-2.3.0';
+const CACHE = 'kartparty-2.3.1';
 const CORE = ['./', 'index.html', 'pad.html', 'play.html', 'styles/play.css', 'styles/host.css', 'styles/pad.css', 'vendor/peerjs.min.js', 'vendor/three.module.min.js', 'vendor/qrcode.mjs', 'data/characters.json', 'data/items.json', 'data/tracks/prairie.json', 'data/tracks/plage.json', 'data/tracks/chateau.json', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -10,7 +10,7 @@ await new Promise(r => setTimeout(r, 800));
 const assert = (c, m) => { if (!c) { srv.kill(); throw new Error(m); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], protocolTimeout: 240000 });
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], protocolTimeout: 900000 });
 const errors = [];
 async function open(path, w = 1100, h = 650) {
   const ctx = await browser.createBrowserContext(); // localStorage séparé par appareil

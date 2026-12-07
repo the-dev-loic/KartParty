@@ -22,7 +22,21 @@ function toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.
 // ---------- Salon / réseau ----------
 // Mode réseau choisi par l'hôte : 'pad' (téléphones-manettes, écran partagé) ou 'online' (chaque PC a sa vue).
 let netMode = 'pad';
-function padUrl(c) { const u = new URL(netMode === 'online' ? 'play.html' : 'pad.html', location.href); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
+// Serveur local ouvert en « localhost » : les autres appareils doivent utiliser l'IP de ce PC sur le réseau.
+const LAN = (window.KP_LAN || []).filter(Boolean);
+let lanIndex = 0;
+const isLocal = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
+function baseUrl() { return isLocal && LAN.length ? LAN[lanIndex % LAN.length] : location.href; }
+function padUrl(c) { const u = new URL(netMode === 'online' ? 'play.html' : 'pad.html', baseUrl()); u.search = '?room=' + c; u.hash = ''; return u.toString(); }
+function showIp() {
+  const el = $('ip'); if (!el) return;
+  if (!window.KP_WS) { el.classList.add('hidden'); return; }
+  const host = new URL(baseUrl()).host;
+  el.classList.remove('hidden');
+  el.innerHTML = `🖥️ IP du serveur : <b>${host}</b>` + (isLocal && LAN.length > 1 ? ' <small>(clic = autre adresse)</small>' : '') + (isLocal && !LAN.length ? ' <small>(aucun réseau détecté)</small>' : '');
+  el.title = LAN.join('  ·  ');
+}
+$('ip')?.addEventListener('click', () => { if (LAN.length > 1) { lanIndex++; showCode(code); } });
 function setNetMode(m, save = true) {
   netMode = m === 'online' ? 'online' : 'pad';
   for (const b of document.querySelectorAll('.netmode button')) b.classList.toggle('on', b.dataset.mode === netMode);
@@ -32,6 +46,7 @@ function setNetMode(m, save = true) {
 }
 for (const b of document.querySelectorAll('.netmode button')) b.onclick = () => setNetMode(b.dataset.mode);
 function showCode(c) {
+  showIp();
   $('code').textContent = c;
   const url = padUrl(c);
   $('url').textContent = url.replace(/^https?:\/\//, '');
@@ -457,4 +472,4 @@ showRecord();
 onPhase('lobby');
 startNetwork();
 requestAnimationFrame(frame);
-window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; }, setNetMode, get netMode() { return netMode; } }; // debug + tests
+window.__kp = { room, game, kb, playersChanged, get settings() { return settings; }, saveSettings, selectTrack, hostAction, get gp() { return gp; }, get mode() { return mode; }, get code() { return code; }, setNetMode, get netMode() { return netMode; }, get padUrl() { return padUrl(code); } }; // debug + tests

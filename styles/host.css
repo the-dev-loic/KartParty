@@ -198,3 +198,7 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 .netmode button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 12px; border: 2px solid #e8dcef; background: #fff; cursor: pointer; }
 .netmode button.on { border-color: #7b5cd6; background: #efe8ff; }
 #players .pc { font-size: 12px; opacity: .7; margin-left: 4px; }
+/* v2.4 : IP du serveur local, bien visible */
+.ip { margin: 2px 0 8px; font-size: 14px; padding: 6px 10px; border-radius: 12px; background: #e8f1ff; cursor: pointer; }
+.ip b { font-size: 17px; letter-spacing: .5px; color: #2a4fb0; user-select: all; }
+.ip small { opacity: .65; }

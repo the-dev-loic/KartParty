@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
 import { toon, toonColors, mergeColored } from '../render/style.js';
 import { DECORS } from './decor.js';
+import { textures, worldUV } from '../render/quality.js';
 
 function ribbon(sp, inner, outer, y, colorFn) {
   const N = sp.N, pos = [], col = [], idx = [];
@@ -69,11 +70,13 @@ export function buildTrack(sp, def) {
         col.set([c.r, c.g, c.b], i * 3);
       }
       tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      grass.material = toonColors();
+      const TX = textures(); worldUV(tg, 9);
+      grass.material = toonColors({ map: TX.ground.map, normalMap: TX.ground.normal, normalScale: new THREE.Vector2(0.8, 0.8) });
       for (const L of lakes) { // eau : disque brillant légèrement transparent
         const wm = L.lava ? new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#ff3a00', emissiveIntensity: 1.2, roughness: 0.6 })
           : L.ice ? new THREE.MeshStandardMaterial({ color: '#cfe9f3', roughness: 0.12, metalness: 0.2 })
           : new THREE.MeshStandardMaterial({ color: L.color || '#2f6f8f', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.88 });
+        if (!L.lava) { const wn = textures().water.normal.clone(); wn.needsUpdate = true; wn.repeat.set(L.r / 6, L.r / 6); wm.normalMap = wn; wm.normalScale = new THREE.Vector2(L.ice ? 0.15 : 0.6, L.ice ? 0.15 : 0.6); if (!L.ice) { wm.roughness = 0.04; wm.metalness = 0.15; } (group.userData.water ||= []).push(wn); }
         const water = new THREE.Mesh(new THREE.CircleGeometry(L.r * 1.45, 48), wm);
         water.rotation.x = -Math.PI / 2; water.position.set(L.x, L.y, L.z); group.add(water);
       }
@@ -90,13 +93,16 @@ export function buildTrack(sp, def) {
 
   const vc = toonColors();
   const flat = toonColors(); flat.side = THREE.DoubleSide; // rubans : visibles quel que soit le sens de la piste
-  // Route (légère alternance de teinte pour sentir la vitesse) + bordures rouges/blanches
-  const road = new THREE.Color(T.road), road2 = road.clone().offsetHSL(0, 0, 0.012);
-  group.add(new THREE.Mesh(ribbon(sp, -W, W, 0.02, i => (Math.floor(i / 6) % 2 ? road : road2)), flat));
+  const TX = textures();
+  const roadMat = toonColors({ map: TX.asphalt.map, normalMap: TX.asphalt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 }); roadMat.side = THREE.DoubleSide;
+  const gravelMat = toonColors({ map: TX.ground.map, normalMap: TX.ground.normal, roughness: 0.95 }); gravelMat.side = THREE.DoubleSide;
+  // Route (asphalte texturé, légère alternance de teinte pour sentir la vitesse) + bordures rouges/blanches
+  const road = new THREE.Color(T.road).multiplyScalar(1.15), road2 = road.clone().offsetHSL(0, 0, 0.012);
+  group.add(new THREE.Mesh(worldUV(ribbon(sp, -W, W, 0.02, i => (Math.floor(i / 6) % 2 ? road : road2)), 7), roadMat));
   // bas-côtés en gravier (le sol ne perce pas au bord de la route)
   if (sp.terrain) {
     const gr = new THREE.Color('#8b8478'), gr2 = new THREE.Color('#7d776c');
-    for (const s of [1, -1]) group.add(new THREE.Mesh(ribbon(sp, s * (W + C.curbWidth), s * (W + C.curbWidth + 3.5), -0.05, i => (i % 5 ? gr : gr2)), flat));
+    for (const s of [1, -1]) group.add(new THREE.Mesh(worldUV(ribbon(sp, s * (W + C.curbWidth), s * (W + C.curbWidth + 3.5), -0.05, i => (i % 5 ? gr : gr2)), 3), gravelMat));
     // ligne blanche continue sur chaque bord + pointillés au centre
     const white = new THREE.Color('#e9e9e9');
     for (const s of [1, -1]) group.add(new THREE.Mesh(ribbon(sp, s * (W - 0.9), s * (W - 0.6), 0.03, () => white), flat));
@@ -190,7 +196,15 @@ export function buildTrack(sp, def) {
     const bb = g.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
     g.translate(0, sp.heightAt(cx, cz) - 0.6, 0);
   }
-  group.add(new THREE.Mesh(mergeColored(parts), vc));
+  // Décor découpé en carrés de 110 m : la caméra (et les ombres) ne dessinent que les morceaux visibles
+  const chunks = new Map();
+  for (const pt of parts) {
+    const g = pt.geometry; g.computeBoundingBox();
+    const bb = g.boundingBox, key = Math.floor((bb.min.x + bb.max.x) / 220) + ',' + Math.floor((bb.min.z + bb.max.z) / 220);
+    if (!chunks.has(key)) chunks.set(key, []); chunks.get(key).push(pt);
+  }
+  for (const list of chunks.values()) { const m = new THREE.Mesh(mergeColored(list), vc); m.castShadow = true; m.receiveShadow = true; m.userData.decor = true; group.add(m); }
+  group.traverse(o => { if (o.isMesh && !o.userData.decor) o.receiveShadow = true; });
   // Feux de départ sur la banderole : 3 rouges puis vert
   const lights = [];
   for (let k = 0; k < 4; k++) {
