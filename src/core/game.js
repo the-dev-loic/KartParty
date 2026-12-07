@@ -9,6 +9,7 @@ import { setKartDetail } from '../race/kartModel.js';
 import { createLapState, updateLap, rank } from '../race/ranking.js';
 import { createBrain, botInput } from '../race/bots.js';
 import { createItems } from '../race/items.js';
+import { createObstacles } from '../race/obstacles.js';
 import { createSky } from '../render/sky.js';
 import { createParticles, CONFETTI } from '../render/particles.js';
 import { toonColors, mergeColored, withOutline } from '../render/style.js';
@@ -16,7 +17,7 @@ import { toonColors, mergeColored, withOutline } from '../render/style.js';
 const STEP = 1 / 60;
 
 export async function createGame(canvas, { onPhase, onEvent } = {}) {
-  let def = null, sp = null, items = null, trackGroup = null;
+  let def = null, sp = null, items = null, trackGroup = null, obstacles = null;
   const characters = await (await fetch('data/characters.json')).json();
   const charOf = id => characters.find(c => c.id === id) || null;
 
@@ -35,11 +36,12 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const d = typeof source === 'string' ? await (await fetch(`data/tracks/${source}.json`)).json() : source;
     setGhost(null);
     if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
-    items?.dispose();
+    items?.dispose(); obstacles?.dispose();
     def = d; sp = buildSpline(def);
     sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear();
     hemi.groundColor.set(def.terrain ? '#5a4c36' : def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
+    obstacles = createObstacles(scene, sp, def);
     buildPodium();
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
     items.setEnabled(opts.items);
@@ -118,6 +120,10 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       const assisted = !r.brain && !done && (opts.kid || input.a) ? assist(r.kart, input) : input;
       r.kart.noOffroad = !r.brain && (opts.kid || !!input.a);
       stepKart(r.kart, assisted, dt, sp, phase === 'countdown');
+      const ob = obstacles.collide(r.kart);
+      if (ob && !ob.pad && phase === 'race' && Math.abs(r.kart.speed) > 5) onEvent?.('wall', r);
+      if (ob?.pad && phase === 'race') onEvent?.('pad', r);
+      if (r.kart.fell) onEvent?.('fall', r);
       // 🎁 : utiliser l'objet (appui, pas maintien)
       if (racing && !done) {
         const press = r.brain ? botWantsItem(r, dt) : (input.i && !r.prevUse);
@@ -134,6 +140,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       }
     }
     bumpKarts();
+    obstacles.update(raceTime);
     items.update(dt, racers, racing);
     if (racing) {
       const all = rank([...racers.values()]);
@@ -143,11 +150,25 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
 
   // Aide au pilotage : on mélange la direction du joueur avec celle de la piste (il ne peut presque plus sortir).
   function assist(k, input) {
-    const A = CONFIG.assist, i = (k.trackIndex + Math.round(A.lookAhead / sp.step)) % sp.N, p = sp.pts[i];
-    let d = Math.atan2(-(p[0] - k.x), -(p[1] - k.z)) - k.heading;
+    const A = CONFIG.assist, i = (k.trackIndex + Math.round(A.lookAhead / sp.step)) % sp.N, p = sp.pts[i], t = sp.tan[i];
+    let line = 0; // centre de la route, sauf obstacle devant : on vise l'espace libre (comme les bots)
+    for (const o of sp.avoid?.() || []) {
+      let di = o.n - k.trackIndex; if (di < 0) di += sp.N;
+      if (di <= 0 || di > 30 / sp.step || Math.abs(o.lat - line) >= o.r + 2.2) continue;
+      const half = sp.width / 2 - 1.5, up = half - (o.lat + o.r), down = (o.lat - o.r) + half;
+      line = up > down ? (o.lat + o.r + half) / 2 + 0.6 : (o.lat - o.r - half) / 2 - 0.6;
+    }
+    const px = p[0] - t[1] * line, pz = p[1] + t[0] * line;
+    let d = Math.atan2(-(px - k.x), -(pz - k.z)) - k.heading;
     while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     const auto = Math.max(-1, Math.min(1, -d * A.gain));
     const s = Math.max(-1, Math.min(1, input.s * (1 - A.blend) + auto * A.blend + input.s * 0.35));
+    // virage serré devant et trop vite : on lève le pied (comme les bots)
+    const here = sp.tan[k.trackIndex]; let bend = 0;
+    for (let dist = 14; dist <= 20 + Math.max(0, k.speed) * 1.3; dist += 6) { const f = sp.tan[(k.trackIndex + Math.round(dist / sp.step)) % sp.N]; bend = Math.max(bend, 1 - (f[0] * here[0] + f[1] * here[1])); }
+    const cap = CONFIG.kart.maxSpeed * CONFIG.assist.maxSpeed; // aide = un peu moins vite (on freine aussi en descente)
+    if (k.speed > cap) return { ...input, s, g: 0, b: k.speed > cap + 1.5 ? 1 : 0 };
+    if (bend > 0.08 && k.speed > CONFIG.kart.maxSpeed * (bend > 0.3 ? 0.5 : bend > 0.15 ? 0.6 : 0.72)) return { ...input, s, g: 0, b: bend > 0.3 ? 1 : 0 };
     return { ...input, s };
   }
 
@@ -363,7 +384,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
 
   function frame(dt) {
     updateLights();
-    if (remote) { interpolate(); phaseTime += dt; if (phase === 'race') raceTime += dt; }
+    if (remote) { interpolate(); phaseTime += dt; if (phase === 'race') raceTime += dt; obstacles.update(raceTime); }
     else {
       acc += Math.min(dt, 0.1);
       while (acc >= STEP) { simulate(STEP); acc -= STEP; }

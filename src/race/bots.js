@@ -15,7 +15,14 @@ export function botInput(brain, kart, sp, dt) {
   brain.line = Math.sin(brain.t * 0.37) * L.wander * sp.width * 0.35;
   const ahead = Math.round((L.lookAhead + Math.max(0, kart.speed) * 0.45) / sp.step);
   const i = (kart.trackIndex + ahead) % sp.N, p = sp.pts[i], tg = sp.tan[i];
-  const tx = p[0] + -tg[1] * brain.line, tz = p[1] + tg[0] * brain.line;
+  // obstacle sur la trajectoire dans les ~35 m : on vise l'espace libre le plus large de la route
+  let line = brain.line;
+  for (const o of sp.avoid?.() || []) {
+    let di = o.n - kart.trackIndex; if (di < 0) di += sp.N;
+    if (di <= 0 || di > 35 / sp.step) continue;
+    if (Math.abs(o.lat - line) < o.r + 2.2) { const half = sp.width / 2 - 1.5, up = half - (o.lat + o.r), down = (o.lat - o.r) + half; line = up > down ? (o.lat + o.r + half) / 2 + 0.6 : (o.lat - o.r - half) / 2 - 0.6; }
+  }
+  const tx = p[0] + -tg[1] * line, tz = p[1] + tg[0] * line;
   const want = Math.atan2(-(tx - kart.x), -(tz - kart.z));
   let d = want - kart.heading;
   while (d > Math.PI) d -= 2 * Math.PI;

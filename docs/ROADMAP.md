@@ -120,3 +120,10 @@
 
 ## v2.2.1 — Lancement façon CubeFront ✅
 - `start.bat` / `start.sh` à la racine (vérifie Node, ouvre le navigateur une fois le serveur prêt), `ouvrir-pare-feu.bat`, port libre trouvé tout seul, message clair si on ouvre index.html en double-clic.
+
+## v2.3 — Couper à travers la map, 6 circuits, obstacles, plus rapide ✅
+- Terrain ouvert : plus de mur au bord de la route, on coupe par l'herbe et les collines (montagnes trop raides = infranchissables), lacs → plouf et retour sur la route, lac gelé glissant (Lac gelé), lave (Volcan). Un tour compte si on saute au plus un quart du circuit.
+- 3 nouveaux circuits : Canyon rouge 🏜️, Volcan 🌋, Lac gelé ❄️ (décors désert, volcan, neige).
+- Obstacles (barils, caisses, rochers, cônes, bottes de foin), rochers qui roulent, bandes d'accélération ; bots et aide au pilotage les évitent.
+- Karts plus rapides (33 m/s au lieu de 26, accélération +30 %) ; l'aide au pilotage freine avant les virages et plafonne à 80 %.
+- Idées : 2e coupe Grand Prix avec les nouveaux circuits, tremplins, ponts.

@@ -48,6 +48,7 @@ export function buildSpline(def) {
       const d = (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2;
       if (d < bd) { bd = d; best = i; }
     }
+    if (hint >= 0 && bd > 1600) return locate(x, z, -1); // kart parti loin (raccourci) : on recherche partout
     const p = pts[best], t = tan[best];
     // côté : produit vectoriel (normale à droite = (-tz, tx))
     const lateral = (x - p[0]) * -t[1] + (z - p[1]) * t[0];
@@ -69,16 +70,22 @@ export function buildSpline(def) {
     if (!TR) return h;
     // collines douces puis vraies montagnes qui montent avec la distance à la piste
     const f = noise.fbm(x / (TR.scale || 160), z / (TR.scale || 160));
-    h += smooth(6, 60, far) * (TR.hills ?? 6) * (f - 0.35);
+    h += smooth(8, 90, far) * (TR.hills ?? 6) * (f - 0.35); // collines : très douces près de la route (on peut couper), plus marquées au loin
     h += smooth(25, TR.rise || 220, far) * (TR.mountains ?? 80) * Math.pow(Math.max(0, noise.ridge(x / 260, z / 260)), 1.6);
     for (const L of TR.flats || []) { const d = Math.hypot(x - L.x, z - L.z); h = mix(h, L.y, smooth(L.r * 1.5, L.r, d)); }
-    for (const L of TR.lakes || []) { const d = Math.hypot(x - L.x, z - L.z); h = mix(h, L.y - (L.depth || 4) * (1 - Math.min(1, d / L.r)), smooth(L.r * 1.4, L.r * 0.85, d)); }
+    for (const L of TR.lakes || []) { const d = Math.hypot(x - L.x, z - L.z); h = mix(h, L.y - (L.ice ? 0.05 : (L.depth || 4) * (1 - Math.min(1, d / L.r))), smooth(L.r * 1.4, L.r * 0.85, d)); } // glace : sol plat au niveau du lac
     return h;
   };
   const width = def.width;
   // pente le long de la piste (montée > 0) à l'indice i
   const slope = i => (hasRelief ? (hs[(i + 4) % N] - hs[(i - 4 + N) % N]) / (8 * step) : 0);
-  return { pts, tan, N, step, length, width, locate, h: hs, hasRelief, heightAt, slope, terrain: TR };
+  // Lac sous ce point ? (eau ou lave → on tombe ; glace → on glisse)
+  const lakeAt = (x, z) => { for (const L of TR?.lakes || []) if (Math.hypot(x - L.x, z - L.z) < L.r * 1.05) return L; return null; };
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (const [x, z] of pts) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z); }
+  const roam = TR ? (TR.roam ?? 170) : 0; // jusqu'où on peut s'éloigner de la piste (bord du monde)
+  const bounds = { x0: bx0 - roam, x1: bx1 + roam, z0: bz0 - roam, z1: bz1 + roam };
+  return { pts, tan, N, step, length, width, locate, h: hs, hasRelief, heightAt, slope, terrain: TR, lakeAt, bounds };
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

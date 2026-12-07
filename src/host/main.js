@@ -312,6 +312,8 @@ function onEvent(ev, r) {
   if (ev === 'box') rumble(p, 30);
   if (ev === 'got') rumble(p, 50);
   if (ev === 'hit') { rumble(p, 300); viewBanner(r, 'Aïe ! 💫', 900); }
+  if (ev === 'fall') { rumble(p, 250); viewBanner(r, 'Plouf ! 💦', 1100); if (seen) sfx.hit(); }
+  if (ev === 'pad' && seen && !r.kart.padSnd) { sfx.boost(); r.kart.padSnd = true; setTimeout(() => (r.kart.padSnd = false), 600); }
   if (ev === 'shock') { rumble(p, 200); viewBanner(r, '⚡ Rétréci !', 1200); }
   if (ev === 'shield') { rumble(p, 80); viewBanner(r, '🛡️ Protégé !', 900); }
   if (ev === 'use' && arguments[2] === 'etoile') viewBanner(r, '⭐ Invincible !', 1200);

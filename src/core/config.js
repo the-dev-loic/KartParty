@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '2.2.1',
+  version: '2.3.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -23,14 +23,16 @@ export const CONFIG = {
   colors: ['#ff5d73', '#4cc9f0', '#ffd23f', '#7bd389', '#b388ff', '#ff9f43', '#f78fb3', '#5eead4'],
   pad: { tiltMaxDeg: 28, tiltMinDeg: 12, tiltMaxDegLimit: 50, deadZone: 0.05, tiltCurve: 1.25, tiltSmoothing: 0.35, tiltSideLock: 6.5 },
   view: { maxPixelRatio: [2, 1.5, 1.25, 1.25] }, // selon le nombre de vues (1, 2, 3, 4)
-  track: { terrainSegments: 90, worldPad: 380, worldCell: 4.5, worldMaxSeg: 230, subdiv: 12, sampleStep: 1, searchRange: 30, curbWidth: 1.2, wallMargin: 3.5, trees: 140, treeMinDist: 6, treeMaxDist: 45 },
+  track: { padBoostTime: 0.9, padBoostMul: 1.35, terrainSegments: 90, worldPad: 380, worldCell: 4.5, worldMaxSeg: 230, subdiv: 12, sampleStep: 1, searchRange: 30, curbWidth: 1.2, wallMargin: 3.5, trees: 140, treeMinDist: 6, treeMaxDist: 45 },
   kart: {
-    maxSpeed: 26,        // m/s (~95 km/h)
-    accel: 16, brake: 30, reverseMax: 7, coastDrag: 5,
-    turnRate: 2.4,       // rad/s à vitesse moyenne
+    maxSpeed: 33,        // m/s (~120 km/h) — v2.3 : plus rapide
+    accel: 21, brake: 36, reverseMax: 7, coastDrag: 5,
+    turnRate: 2.6,       // rad/s à vitesse moyenne
     turnAtSpeed: 0.35,   // fraction de virage gardée à vitesse max (direction moins vive en vitesse)
     grip: 7,             // vitesse à laquelle la vitesse latérale disparaît
-    offroadMax: 0.5,     // vitesse max hors piste (fraction)
+    offroadMax: 0.55,    // vitesse max dans l'herbe au bord de la route (fraction)
+    roamMax: 0.62,       // vitesse max en coupant à travers la map (terrain ouvert)
+    maxClimb: 1.0,       // pente au-delà de laquelle on ne peut plus monter (montagnes)
     wallBounce: 0.35,
     radius: 1.3, bump: 0.6, // chocs entre karts
     slopeAccel: 22,         // effet de la pente (≈ g × facteur arcade)
@@ -53,9 +55,9 @@ export const CONFIG = {
   },
   ghost: { hz: 10 },
   speedClasses: { '50cc': 0.78, '100cc': 1, '150cc': 1.2 },
-  assist: { lookAhead: 10, gain: 3.2, blend: 0.75 }, // aide au pilotage (mode enfant / réglage manette)
+  assist: { lookAhead: 10, gain: 3.2, blend: 0.75, maxSpeed: 0.8 }, // aide au pilotage (mode enfant / réglage manette)
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
-  tracks: ['prairie', 'plage', 'chateau'],
+  tracks: ['prairie', 'plage', 'chateau', 'desert', 'volcan', 'neige'],
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

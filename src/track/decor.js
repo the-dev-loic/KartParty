@@ -134,4 +134,69 @@ export function chateau(ctx) {
   P(new THREE.BoxGeometry(0.1, 1.6, 2.6).translate(0, 35, 1.3), '#b03a2e');     // drapeau
   ctx.count = Math.round(ctx.count * 0.9); alpes(ctx);
 }
-export const DECORS = { prairie, plage, bonbons, alpes, chateau };
+// ---------- Désert : cactus, mesas (piliers de roche rouge), arbres morts, rochers ----------
+function cactus(parts, x, z, s, rng) {
+  const c = '#4f7d3a';
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.45, 0.5, 5, 8).translate(0, 2.5, 0), x, 0, z, s), color: c });
+  for (const side of [-1, 1]) if (rng() < 0.8) {
+    const h = 1.6 + rng() * 1.4;
+    parts.push({ geometry: tr(new THREE.CylinderGeometry(0.3, 0.3, 1.2, 7).rotateZ(Math.PI / 2).translate(side * 0.9, h, 0), x, 0, z, s), color: c });
+    parts.push({ geometry: tr(new THREE.CylinderGeometry(0.3, 0.3, 1.6, 7).translate(side * 1.4, h + 0.75, 0), x, 0, z, s), color: c });
+  }
+}
+function mesa(parts, x, z, s, rng) {
+  const h = 14 + rng() * 22, r = 6 + rng() * 8;
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(r * 0.8, r, h, 7).translate(0, h / 2, 0), x, -2, z, s, rng() * 6), color: ['#b8693f', '#a95c36', '#c47a4b'][Math.floor(rng() * 3)] });
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 1.2, 7).translate(0, h - 0.4, 0), x, -2, z, s), color: '#d49a68' });
+}
+function deadTree(parts, x, z, s, rng, c = '#5b4636') {
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.18, 0.3, 4, 5).translate(0, 2, 0), x, 0, z, s), color: c });
+  for (let b = 0; b < 3; b++) { const g = new THREE.CylinderGeometry(0.08, 0.14, 2, 4); g.translate(0, 1, 0); g.rotateZ(0.7 + rng() * 0.4); g.rotateY(b * 2.1 + rng()); g.translate(0, 2.4 + b * 0.5, 0); parts.push({ geometry: tr(g, x, 0, z, s), color: c }); }
+}
+export function desert(ctx) {
+  const { parts, rng } = ctx;
+  for (let n = 0; n < ctx.count; n++) {
+    const near = rng() < 0.45, p = near ? ctx.place(6, 45) : ctx.place(35, 260); if (!p) continue;
+    if (ctx.sp.lakeAt(p.x, p.z)) continue;
+    const r = rng(), s = 0.8 + rng() * 0.6;
+    if (!near && r < 0.18) mesa(parts, p.x, p.z, 1, rng);
+    else if (r < 0.65) cactus(parts, p.x, p.z, s, rng);
+    else if (r < 0.85) rockAt(parts, p.x, p.z, s * 1.3, rng);
+    else deadTree(parts, p.x, p.z, s, rng);
+  }
+}
+// ---------- Volcan : rochers noirs, arbres calcinés, cheminées fumantes ----------
+export function volcan(ctx) {
+  const { parts, rng } = ctx;
+  for (let n = 0; n < ctx.count; n++) {
+    const p = rng() < 0.5 ? ctx.place(6, 45) : ctx.place(30, 260); if (!p) continue;
+    if (ctx.sp.lakeAt(p.x, p.z)) continue;
+    const r = rng(), s = 0.8 + rng() * 0.9;
+    if (r < 0.55) { const g = new THREE.DodecahedronGeometry(1.5, 0); g.scale(1 + rng(), 0.6 + rng() * 0.8, 1 + rng()); parts.push({ geometry: tr(g.translate(0, 0.7, 0), p.x, 0, p.z, s, rng() * 6), color: ['#2b2624', '#38302c', '#4a3d36'][Math.floor(rng() * 3)] }); }
+    else if (r < 0.85) deadTree(parts, p.x, p.z, s, rng, '#1f1a18');
+    else { parts.push({ geometry: tr(new THREE.ConeGeometry(2.4, 3.5, 8).translate(0, 1.75, 0), p.x, 0, p.z, s), color: '#3a302b' }); parts.push({ geometry: tr(new THREE.CylinderGeometry(0.7, 0.7, 0.2, 8).translate(0, 3.45, 0), p.x, 0, p.z, s), color: '#ff5a1f' }); }
+  }
+}
+// ---------- Neige : sapins enneigés, bonshommes de neige, chalets ----------
+function snowPine(parts, x, z, s, rng) {
+  pine(parts, x, z, s, rng);
+  for (let k = 0; k < 3; k++) parts.push({ geometry: tr(new THREE.ConeGeometry(1.5 - k * 0.42, 1.2, 7).translate(0, 3.5 + k * 1.7, 0), x, 0, z, s, rng() * 3), color: '#f4f7fa' });
+}
+function snowman(parts, x, z, s) {
+  parts.push({ geometry: tr(new THREE.SphereGeometry(1, 12, 8).translate(0, 0.9, 0), x, 0, z, s), color: '#f6f8fb' });
+  parts.push({ geometry: tr(new THREE.SphereGeometry(0.7, 12, 8).translate(0, 2.2, 0), x, 0, z, s), color: '#f6f8fb' });
+  parts.push({ geometry: tr(new THREE.SphereGeometry(0.5, 12, 8).translate(0, 3.2, 0), x, 0, z, s), color: '#f6f8fb' });
+  parts.push({ geometry: tr(new THREE.ConeGeometry(0.1, 0.6, 6).rotateX(-Math.PI / 2).translate(0, 3.2, -0.7), x, 0, z, s), color: '#ff7a1a' });
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 10).translate(0, 3.85, 0), x, 0, z, s), color: '#222222' });
+}
+export function neige(ctx) {
+  const { parts, rng } = ctx;
+  for (let n = 0; n < ctx.count; n++) {
+    const near = rng() < 0.4, p = near ? ctx.place(6, 40) : ctx.place(25, 260); if (!p) continue;
+    if (ctx.sp.lakeAt(p.x, p.z)) continue;
+    const r = rng(), s = 0.8 + rng() * 0.8;
+    if (r < 0.8) snowPine(parts, p.x, p.z, s, rng); else if (r < 0.9) rockAt(parts, p.x, p.z, s, rng);
+    else if (near && r < 0.95) snowman(parts, p.x, p.z, 1); else if (near) chalet(parts, p.x, p.z, 1, rng() * 6);
+  }
+}
+export const DECORS = { prairie, plage, bonbons, alpes, chateau, desert, volcan, neige };

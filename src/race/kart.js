@@ -20,6 +20,10 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   const loc = sp.locate(k.x, k.z, k.trackIndex);
   k.trackIndex = loc.i; k.lateral = loc.lateral;
   k.offroad = Math.abs(loc.lateral) > sp.width / 2 + CONFIG.track.curbWidth;
+  const free = !!sp.terrain && !k.noOffroad;               // terrain ouvert : on peut couper à travers la map
+  const far = free && Math.abs(loc.lateral) > sp.width / 2 + 2; // vraiment hors de la route (relief du terrain)
+  const lake = free ? sp.lakeAt(k.x, k.z) : null;
+  k.onIce = !!(lake && lake.ice);
 
   if (frozen) input = { s: 0, g: 0, b: 0, d: 0 };
   k.steerIn = input.s || 0;
@@ -30,10 +34,12 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   }
   const boosting = k.boost > 0;
   if (boosting) k.boost -= dt; else k.boostMul = 1;
-  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? K.offroadMax : 1) * k.boostMul * (k.topMul || 1);
+  const offMul = k.onIce ? 0.9 : far ? K.roamMax : K.offroadMax;
+  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? offMul : 1) * k.boostMul * (k.topMul || 1);
 
-  // Pente : ça accélère en descente, ça freine en montée
-  if (sp.hasRelief) { const dir = -Math.sin(k.heading) * sp.tan[loc.i][0] - Math.cos(k.heading) * sp.tan[loc.i][1]; fwd -= CONFIG.kart.slopeAccel * sp.slope(loc.i) * dir * dt; }
+  // Pente : ça accélère en descente, ça freine en montée (pente de la route, ou du terrain hors piste)
+  if (far) { const g0 = sp.heightAt(k.x, k.z, loc.i), g1 = sp.heightAt(k.x + fx * 2, k.z + fz * 2, loc.i); fwd -= CONFIG.kart.slopeAccel * Math.max(-0.6, Math.min(0.6, (g1 - g0) / 2)) * dt; }
+  else if (sp.hasRelief) { const dir = -Math.sin(k.heading) * sp.tan[loc.i][0] - Math.cos(k.heading) * sp.tan[loc.i][1]; fwd -= CONFIG.kart.slopeAccel * sp.slope(loc.i) * dir * dt; }
 
   // Accélération / freinage
   if (boosting) fwd += K.accel * 2 * dt;
@@ -61,14 +67,29 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   k.heading -= steer * turn * dt * Math.sign(fwd || 1);
 
   // Adhérence : la vitesse latérale disparaît (moins en dérapage)
-  const grip = k.drift ? D.grip : K.grip;
+  const grip = (k.drift ? D.grip : K.grip) * (k.onIce ? 0.18 : 1);
   side -= side * Math.min(1, grip * dt);
 
   const nfx = -Math.sin(k.heading), nfz = -Math.cos(k.heading);
   k.vx = nfx * fwd + -nfz * side;
   k.vz = nfz * fwd + nfx * side;
+  const ox = k.x, oz = k.z;
   k.x += k.vx * dt; k.z += k.vz * dt;
   k.speed = fwd;
+  k.fell = false;
+
+  if (free) { // terrain ouvert : pas de mur de piste, mais pentes trop raides, bord du monde et lacs
+    k.hitWall = false;
+    const B = sp.bounds;
+    const steep = () => { const g0 = sp.heightAt(ox, oz, k.trackIndex), g1 = sp.heightAt(k.x, k.z, k.trackIndex), d = Math.hypot(k.x - ox, k.z - oz) || 1e-3; return (g1 - g0) / d > K.maxClimb; };
+    if (k.x < B.x0 || k.x > B.x1 || k.z < B.z0 || k.z > B.z1 || (Math.abs(sp.locate(k.x, k.z, k.trackIndex).lateral) > sp.width / 2 + 2 && steep())) {
+      k.x = ox; k.z = oz; k.vx *= -K.wallBounce; k.vz *= -K.wallBounce; k.speed = k.vx * nfx + k.vz * nfz;
+      k.drift = 0; k.driftCharge = 0; k.hitWall = true;
+    }
+    const L = sp.lakeAt(k.x, k.z);
+    if (L && !L.ice) respawn(k, sp); // plouf (ou lave) : retour sur la piste
+    return;
+  }
 
   // Mur invisible : on renvoie le kart vers la piste
   const limit = sp.width / 2 + CONFIG.track.wallMargin;
@@ -86,11 +107,23 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   } else k.hitWall = false;
 }
 
+// Tombé dans l'eau ou la lave : on repart arrêté sur la route, au point le plus proche.
+export function respawn(k, sp) {
+  const i = sp.locate(k.x, k.z, -1).i, p = sp.pts[i], t = sp.tan[i];
+  k.x = p[0]; k.z = p[1]; k.heading = Math.atan2(-t[0], -t[1]); k.vx = k.vz = 0; k.speed = 0;
+  k.trackIndex = i; k.lateral = 0; k.drift = 0; k.driftCharge = 0; k.boost = 0; k.y = null;
+  k.spin = 0.6; k.fell = true;
+}
+
 export function updateKartMesh(mesh, k, dt, sp) {
-  const y = sp?.hasRelief ? sp.h[k.trackIndex] + (Math.abs(k.lateral) > sp.width / 2 ? -0.1 : 0) : 0;
+  const far = sp?.terrain && Math.abs(k.lateral) > sp.width / 2 + 2;
+  const y = far ? sp.heightAt(k.x, k.z, k.trackIndex) - 0.1 : sp?.hasRelief ? sp.h[k.trackIndex] + (Math.abs(k.lateral) > sp.width / 2 ? -0.1 : 0) : 0;
   k.y = k.y == null ? y : k.y + (y - k.y) * Math.min(1, dt * 12);
   mesh.position.set(k.x, k.y, k.z);
-  if (sp?.hasRelief) { // le kart se penche avec la pente
+  if (far) { // hors piste : le kart suit la pente du terrain
+    const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
+    mesh.rotation.x = Math.atan((sp.heightAt(k.x + fx * 1.5, k.z + fz * 1.5, k.trackIndex) - sp.heightAt(k.x - fx * 1.5, k.z - fz * 1.5, k.trackIndex)) / 3);
+  } else if (sp?.hasRelief) { // le kart se penche avec la pente
     const dir = -Math.sin(k.heading) * sp.tan[k.trackIndex][0] - Math.cos(k.heading) * sp.tan[k.trackIndex][1];
     mesh.rotation.x = Math.atan(sp.slope(k.trackIndex) * dir);
   }

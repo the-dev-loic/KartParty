@@ -53,8 +53,9 @@ export function buildTrack(sp, def) {
     tg.computeVertexNormals();
     if (sp.terrain) { // couleurs naturelles : herbe variée, terre, roche dans les pentes, neige en altitude, sable au bord des lacs
       const N = tg.attributes.normal, col = new Float32Array(P.count * 3), c = new THREE.Color();
-      const g1 = new THREE.Color(T.grass), g2 = new THREE.Color(T.grass).offsetHSL(0.03, -0.05, 0.07), dirt = new THREE.Color('#7a6a4f');
-      const rock = new THREE.Color('#77736d'), rock2 = new THREE.Color('#5c5853'), snow = new THREE.Color('#f4f6f8'), sand = new THREE.Color('#c9b98d');
+      const G = T.ground || {}; // palette du thème (désert, volcan, neige…)
+      const g1 = new THREE.Color(T.grass), g2 = new THREE.Color(G.grass2 || new THREE.Color(T.grass).offsetHSL(0.03, -0.05, 0.07).getStyle()), dirt = new THREE.Color(G.dirt || '#7a6a4f');
+      const rock = new THREE.Color(G.rock || '#77736d'), rock2 = new THREE.Color(G.rock2 || '#5c5853'), snow = new THREE.Color(G.snow || '#f4f6f8'), sand = new THREE.Color(G.sand || '#c9b98d');
       const lakes = sp.terrain.lakes || [], snowLine = sp.terrain.snow ?? 55;
       for (let i = 0; i < P.count; i++) {
         const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ny = N.getY(i);
@@ -70,7 +71,10 @@ export function buildTrack(sp, def) {
       tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
       grass.material = toonColors();
       for (const L of lakes) { // eau : disque brillant légèrement transparent
-        const water = new THREE.Mesh(new THREE.CircleGeometry(L.r * 1.45, 48), new THREE.MeshStandardMaterial({ color: L.color || '#2f6f8f', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.88 }));
+        const wm = L.lava ? new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#ff3a00', emissiveIntensity: 1.2, roughness: 0.6 })
+          : L.ice ? new THREE.MeshStandardMaterial({ color: '#cfe9f3', roughness: 0.12, metalness: 0.2 })
+          : new THREE.MeshStandardMaterial({ color: L.color || '#2f6f8f', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.88 });
+        const water = new THREE.Mesh(new THREE.CircleGeometry(L.r * 1.45, 48), wm);
         water.rotation.x = -Math.PI / 2; water.position.set(L.x, L.y, L.z); group.add(water);
       }
     }

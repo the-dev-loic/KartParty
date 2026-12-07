@@ -10,7 +10,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const host = await browser.newPage(); watch(host); await host.setViewport({ width: 1280, height: 720 }); await host.evaluateOnNewDocument(mock);
 await host.goto('http://localhost:8765/index.html');
 await host.waitForFunction(() => window.__kp?.game && document.getElementById('status').classList.contains('ok'));
-assert(await host.$$eval('#tracks [data-track]', b => b.length) === 3, '3 circuits proposés');
+assert(await host.$$eval('#tracks [data-track]', b => b.length) === 6, '6 circuits proposés');
 
 // rendu de chaque circuit en course (1 humain)
 await host.evaluate(() => { const { room, playersChanged } = window.__kp; room.join('h', { token: 'th', name: 'Loïc', character: 'renard' }); playersChanged(); setInterval(() => { for (const p of room.players) p.lastSeen = performance.now(); }, 300); });

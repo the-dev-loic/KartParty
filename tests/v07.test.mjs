@@ -45,7 +45,7 @@ console.log(r);
 assert(r.boxesHidden && r.items, 'objets désactivés');
 assert(r.kidFinished && r.laps === 1, 'mode enfant : finit 1 tour sans toucher la direction');
 assert(r.maxLat < 9.5, 'reste sur la piste (bordure comprise)');
-assert(r.maxSpeed < 22 && r.fastSpeed > r.maxSpeed * 1.25, '50cc plus lent que 150cc');
+assert(r.maxSpeed < 28 && r.fastSpeed > r.maxSpeed * 1.25, '50cc plus lent que 150cc');
 assert(r.boxesBack, 'objets réactivés');
 console.log('erreurs', errors); await browser.close();
 if (errors.length) process.exit(1); console.log('OK v0.7');
