@@ -120,6 +120,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       if (racing) {
         const ev = updateLap(r.lap, r.kart, sp, raceTime, laps);
         if (ev) onEvent?.(ev, r);
+        if (ev === 'finish') r.kart.celebrate = 4;
         if (ev === 'finish' && !firstFinish) firstFinish = raceTime;
       }
     }

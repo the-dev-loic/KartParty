@@ -82,6 +82,10 @@
 ### v1.0 — Nettoyage
 - **Retrait du côté cartes réelles** (Ma ville, villes réelles, OpenStreetMap, Leaflet) : trop compliqué. Le relief reste dans le moteur pour faire des collines.
 
+### v1.1 — Karts et pilotes
+- Karts arrondis (aileron, pare-chocs, pots d'échappement, volant, jantes), pilotes avec corps, bras et grands yeux expressifs
+- Animations : roues qui braquent, tête qui suit les virages, kart qui penche, sauts de joie à l'arrivée
+
 ## À faire
 1. **Esthétique** (v1.1+) : karts et persos, ciel/lumière/contours, effets, circuits soignés, interface et podium
 2. Essai sur vrais téléphones et réglages au ressenti (vitesse, virages, inclinaison)
