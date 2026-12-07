@@ -311,15 +311,6 @@ async function showResults() {
   $('resList').innerHTML = list.map(r => `<li><b>${ordinal(r.position)}</b><span class="emo">${emoji(r.player.character)}</span>${esc(r.player.name)}${r.player.bot ? ' 🤖' : ''}
     <span class="t">${r.lap.finished ? fmtTime(r.lap.finishTime) : 'abandon'}</span></li>`).join('');
   $('resRecord').textContent = '';
-  const out = await recordResult(game.def.id, list.map(r => ({
-    token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
-    time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || r.player === kb,
-  })));
-  // Fantôme : on garde le parcours du nouveau record
-  if (out.newRecord) {
-    const holder = list.find(r => r.player.name === out.newRecord.name && !r.player.bot);
-    if (holder?.trace?.length) { const g = { name: holder.player.name, character: holder.player.character, time: out.newRecord.time, frames: holder.trace }; saveGhost(game.def.id, g); game.setGhost(g); }
-  }
   // Grand Prix : points
   $('gpStand').classList.toggle('hidden', !gp);
   $('resSub').textContent = gp ? `Grand Prix · course ${gp.index + 1}/${gp.tracks.length} · ${game.def.name}` : game.def.name;
@@ -334,6 +325,15 @@ async function showResults() {
     $('againBtn').textContent = last ? 'Terminer 🏆' : 'Course suivante ▶';
     if (last) $('resSub').textContent = `🏆 ${stand[0].name} gagne le Grand Prix !`;
   } else $('againBtn').textContent = 'Rejouer 🔁';
+  const out = await recordResult(game.def.id, list.map(r => ({
+    token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
+    time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || r.player === kb,
+  })));
+  // Fantôme : on garde le parcours du nouveau record
+  if (out.newRecord) {
+    const holder = list.find(r => r.player.name === out.newRecord.name && !r.player.bot);
+    if (holder?.trace?.length) { const g = { name: holder.player.name, character: holder.player.character, time: out.newRecord.time, frames: holder.trace }; saveGhost(game.def.id, g); game.setGhost(g); }
+  }
   const msgs = [];
   if (out.newRecord) msgs.push(`🏆 Nouveau record du circuit : ${esc(out.newRecord.name)} en ${fmtTime(out.newRecord.time)} !`);
   if (out.newBestLap) msgs.push(`⚡ Meilleur tour : ${esc(out.newBestLap.name)} en ${fmtTime(out.newBestLap.bestLap)}`);
