@@ -15,7 +15,7 @@ export class Room {
   }
 
   // Un téléphone dit bonjour. Renvoie { player, reconnected } ou null si plein.
-  join(connId, { token, name, color, character, kind }) {
+  join(connId, { token, name, color, character, kind, look }) {
     let p = token && this.players.find(x => x.token === token);
     const reconnected = !!p;
     if (!p) {
@@ -35,6 +35,7 @@ export class Room {
       if (character) p.character = character;
     }
     p.kind = kind || 'pad';
+    if (look) p.look = look;
     p.connId = connId;
     p.connected = true;
     p.lastSeen = performance.now();

@@ -7,6 +7,7 @@ import { Room, makeRoomCode } from '../net/room.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
 import { createMinimap } from '../ui/minimap.js';
+import { cleanLook, KARTS, WHEELS } from '../ui/look.js';
 import { BOT_NAMES } from '../race/bots.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic, setVolumes } from '../audio/sfx.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
@@ -77,8 +78,21 @@ function startNetwork(tries = 0) {
   });
 }
 
+// Personnalisation autorisée par l'écran (cases sous le code) : karts/roues et photos.
+let custom = { karts: true, photos: true };
+function setCustom(c, save = true) {
+  custom = { karts: !!c.karts, photos: !!c.photos };
+  $('allowKarts').checked = custom.karts; $('allowPhotos').checked = custom.photos;
+  for (const p of room.players) p.look = cleanLook(p.look, custom); // une photo interdite disparaît tout de suite
+  if (save) setSetting('custom', custom);
+  playersChanged();
+}
+$('allowKarts').addEventListener('change', e => setCustom({ ...custom, karts: e.target.checked }));
+$('allowPhotos').addEventListener('change', e => setCustom({ ...custom, photos: e.target.checked }));
+
 function handle(connId, m) {
   if (m.t === MSG.JOIN) {
+    m = { ...m, look: cleanLook(m.look, custom) };
     const res = room.join(connId, m);
     if (!res) { host.send(connId, { t: MSG.FULL }); return; }
     const p = res.player;
@@ -96,6 +110,9 @@ function handle(connId, m) {
       if (m.seq >= p.input.seq || m.seq < p.input.seq - 1000) p.input = m;
       break;
     }
+    case MSG.LOOK:
+      if (game.phase === 'lobby' || game.phase === 'results') { p.look = cleanLook(m.look, custom); playersChanged(); }
+      break;
     case MSG.PICK:
       if (game.phase === 'lobby' || game.phase === 'results') { p.character = m.character; saveProfile(p); playersChanged(); }
       break;
@@ -164,7 +181,7 @@ function rebuildBots() {
   botPlayers = [];
   for (let i = 0; i < n; i++) {
     const id = 'bot' + i, b = prev.get(id) || { id, connected: true, input: { s: 0, g: 0, b: 0, d: 0, i: 0 } };
-    Object.assign(b, { slot: free[i], name: BOT_NAMES[i], character: chars[(i * 3 + 2) % chars.length], color: colors[i % Math.max(1, colors.length)] || CONFIG.colors[i], bot: { level: botLevel } });
+    Object.assign(b, { slot: free[i], name: BOT_NAMES[i], character: chars[(i * 3 + 2) % chars.length], color: colors[i % Math.max(1, colors.length)] || CONFIG.colors[i], bot: { level: botLevel }, look: custom.karts ? { kart: KARTS[(i + 1) % KARTS.length].id, wheels: WHEELS[(i * 3 + 1) % WHEELS.length].id, photo: null } : null });
     botPlayers.push(b);
   }
 }
@@ -315,7 +332,7 @@ function onPhase(phase) {
   $('results').classList.toggle('hidden', phase !== 'results');
   $('count').classList.toggle('hidden', phase !== 'countdown');
   if (phase === 'countdown') { $('countNum').textContent = ''; document.querySelectorAll('#count .lamps i').forEach(l => l.classList.remove('on')); }
-  if (phase === 'race') { for (const { racer } of game.views) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
+  if (phase === 'race') { for (const { racer } of game.views) if (!(racer.kart.boost > 0)) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
   if (phase === 'lobby') playMusic('lobby');
   if (phase === 'results') { stopMusic(); sfx.finish(); }
   if (phase !== 'race') setEngine(0, false);
@@ -332,6 +349,11 @@ function onEvent(ev, r) {
   if (ev === 'box') rumble(p, 30);
   if (ev === 'got') rumble(p, 50);
   if (ev === 'hit') { rumble(p, 300); viewBanner(r, 'Aïe ! 💫', 900); }
+  if (ev === 'trick') { rumble(p, 120); viewBanner(r, 'Figure ! 🤸 Turbo', 1100); if (seen) sfx.boost(); }
+  if (ev === 'land') rumble(p, 90);
+  if (ev === 'jump' && seen) sfx.box();
+  if (ev === 'startboost') { rumble(p, 150); viewBanner(r, 'Départ canon ! 🚀', 1300); if (seen) sfx.boost(); }
+  if (ev === 'draft') { viewBanner(r, 'Aspiration ! 💨', 900); if (seen) sfx.boost(); }
   if (ev === 'fall') { rumble(p, 250); viewBanner(r, 'Plouf ! 💦', 1100); if (seen) sfx.hit(); }
   if (ev === 'pad' && seen && !r.kart.padSnd) { sfx.boost(); r.kart.padSnd = true; setTimeout(() => (r.kart.padSnd = false), 600); }
   if (ev === 'shock') { rumble(p, 200); viewBanner(r, '⚡ Rétréci !', 1200); }
@@ -442,7 +464,7 @@ setInterval(() => {
     if (!p.connected) continue;
     const r = game.racers.get(p.id);
     host.send(p.connId, {
-      t: MSG.STATE, phase: game.phase, leader: room.leader === p, players: game.racers.size,
+      t: MSG.STATE, custom, phase: game.phase, leader: room.leader === p, players: game.racers.size,
       character: p.character, item: r?.kart?.item || null, rolling: (r?.kart?.rolling || 0) > 0, coins: r?.kart?.coins || 0,
       pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: game.laps, finished: !!r?.lap?.finished,
     });
@@ -457,7 +479,7 @@ setInterval(() => {
   const pcs = room.players.filter(p => p.connected && p.kind === 'pc');
   if (!pcs.length) return;
   if (rosterDirty || lastTrackSent !== game.def.id) {
-    const players = allPlayers().map(p => ({ id: p.id, name: p.name, color: p.color, character: p.character, slot: p.slot }));
+    const players = allPlayers().map(p => ({ id: p.id, name: p.name, color: p.color, character: p.character, slot: p.slot, look: p.look }));
     for (const p of pcs) host.send(p.connId, { t: MSG.ROSTER, players, track: game.def.id });
     rosterDirty = false; lastTrackSent = game.def.id;
   }
@@ -483,6 +505,7 @@ keepAwake();
 
 await loadSettings();
 setNetMode(await getSetting('netMode', 'pad'), false);
+setCustom(await getSetting('custom', { karts: true, photos: true }), false);
 await loadTrackList();
 game.setGhost(await getGhost(trackId));
 const savedBots = await getSetting('bots', null);

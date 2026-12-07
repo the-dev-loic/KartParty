@@ -4,6 +4,7 @@ import { MSG, PROTOCOL_VERSION } from '../net/protocol.js';
 import { createPad } from '../net/transport.js';
 import { keepLandscape } from './orientation.js';
 import { enableTilt, tiltEnabled, calibrate, tiltSteer, setSensitivity, setInvert } from './tilt.js';
+import { lookPicker, DEFAULT_LOOK } from '../ui/look.js';
 import { initPwa, install, canPromptInstall, onInstallChange, isStandalone, share, reloadKeepingSeat, takeReloadFlag } from '../app/pwa.js';
 
 const $ = id => document.getElementById(id);
@@ -25,6 +26,10 @@ $('room').value = (params.get('room') || store.get('room') || '').toUpperCase();
 $('name').value = store.get('name') || '';
 let color = store.get('color') || CONFIG.colors[0];
 let character = store.get('character') || 'lapin';
+// Mon kart (style, roues, photo) : gardé sur le téléphone, envoyé à l'écran (qui peut l'interdire)
+let look = (() => { try { return { ...DEFAULT_LOOK, ...JSON.parse(store.get('look') || '{}') }; } catch { return { ...DEFAULT_LOOK }; } })();
+const onLook = l => { look = l; try { store.set('look', JSON.stringify(l)); } catch { store.set('look', JSON.stringify({ ...l, photo: null })); } for (const pk of pickers) pk.set(l); if (me && net?.isOpen()) net.send({ t: MSG.LOOK, look }); };
+const pickers = ['lookJoin', 'lookLobby'].map(id => lookPicker($(id), look, onLook));
 $('colors').innerHTML = CONFIG.colors.map(c => `<button data-c="${c}" style="background:${c}" aria-label="couleur"></button>`).join('');
 const markColor = () => $('colors').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.c === color));
 $('colors').addEventListener('click', e => { if (e.target.dataset.c) { color = e.target.dataset.c; store.set('color', color); markColor(); } });
@@ -71,7 +76,7 @@ $('go').addEventListener('click', () => join());
 function connect(name) {
   net?.destroy();
   net = createPad(code, {
-    onOpen: () => net.send({ t: MSG.JOIN, v: PROTOCOL_VERSION, token, name, color, character }),
+    onOpen: () => net.send({ t: MSG.JOIN, v: PROTOCOL_VERSION, token, name, color, character, look }),
     onMessage: handle,
     onClose: () => { if (!me) return; overlay('Reconnexion…'); scheduleReconnect(name); },
     onError: err => {
@@ -115,6 +120,7 @@ function handle(m) {
 }
 
 function onState(m) {
+  if (m.custom) for (const pk of pickers) pk.setCustom(m.custom);
   const changed = m.phase !== phase;
   phase = m.phase; leader = !!m.leader;
   const ord = n => (n === 1 ? '1er' : n + 'e');

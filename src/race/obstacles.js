@@ -49,12 +49,35 @@ export function createObstacles(scene, sp, def) {
     for (const o of pads) {
       base.push({ geometry: new THREE.BoxGeometry(3.6, 0.06, 5).translate(0, 0.07, 0).rotateY(o.ang).translate(o.x, o.y, o.z), color: '#16213a' });
       for (let c = 0; c < 3; c++) for (const s of [-1, 1]) {
-        const g = new THREE.BoxGeometry(0.45, 0.08, 1.7); g.rotateY(s * 0.75); g.translate(s * 0.6, 0.1, 1.5 - c * 1.5); g.rotateY(o.ang); g.translate(o.x, o.y, o.z);
+        const g = new THREE.BoxGeometry(0.45, 0.08, 1.7); g.rotateY(-s * 0.75); // chevrons « Λ » : la pointe vers l'avant (sens de la course) g.translate(s * 0.6, 0.1, 1.5 - c * 1.5); g.rotateY(o.ang); g.translate(o.x, o.y, o.z);
         parts.push({ geometry: g, color: '#ffd23f' });
       }
     }
     group.add(new THREE.Mesh(mergeColored(base), mat));
     group.add(new THREE.Mesh(mergeColored(parts), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ffb800', emissiveIntensity: 0.6, roughness: 0.4 })));
+  }
+  // tremplins : rampe jaune et noire sur toute la largeur, on décolle en passant son bord
+  const ramps = (def.ramps || []).map(o => ({ ...o, ...at(o.i, 0) }));
+  if (ramps.length) {
+    const parts = [];
+    for (const o of ramps) {
+      // profil en triangle (vu de côté) extrudé sur la largeur de la route : 0 m à l'entrée, 1,3 m au bord
+      const prof = new THREE.Shape(); prof.moveTo(-5, 0); prof.lineTo(0, 0); prof.lineTo(0, 1.3); prof.lineTo(-5, 0);
+      const W2 = sp.width - 1, g = new THREE.ExtrudeGeometry(prof, { depth: W2, bevelEnabled: false });
+      g.rotateY(-Math.PI / 2); g.translate(W2 / 2, 0.02, 0); // x du profil → z (sens de la course), extrusion → largeur
+      g.rotateY(o.ang); g.translate(o.x, o.y, o.z);
+      parts.push({ geometry: g, color: '#f2c12e' });
+      for (let c = -3; c <= 3; c++) { const st = new THREE.BoxGeometry(0.9, 0.04, 5.1); const sp2 = st.attributes.position; for (let v = 0; v < sp2.count; v++) { const z = sp2.getZ(v); sp2.setY(v, (z > 0 ? 1.3 : 0.02) + (sp2.getY(v) > 0 ? 0.03 : 0.01)); } st.translate(c * 2, 0.02, -2.5); st.rotateY(o.ang); st.translate(o.x, o.y, o.z); parts.push({ geometry: st, color: '#22242a' }); }
+    }
+    const rm = new THREE.Mesh(mergeColored(parts), mat); rm.castShadow = rm.receiveShadow = true; group.add(rm);
+  }
+  // Tremplin franchi entre l'indice précédent et l'actuel, sur la route : on décolle
+  function rampAt(k, prev) {
+    for (const o of ramps) {
+      let d0 = (o.n - prev + sp.N) % sp.N, d1 = (o.n - k.trackIndex + sp.N) % sp.N;
+      if (d0 > 0 && d0 < 8 && (d1 === 0 || d1 > sp.N - 8) && Math.abs(k.lateral) < sp.width / 2) return o;
+    }
+    return null;
   }
   // rochers qui roulent : un maillage chacun, déplacé selon le temps de course
   const movers = (def.movers || []).map(o => {
@@ -104,5 +127,5 @@ export function createObstacles(scene, sp, def) {
   // Pour les bots : obstacles (indice de piste, écart latéral, rayon) — les rochers qui roulent à leur position actuelle
   const avoidList = () => [...statics.map(o => ({ n: o.n, lat: o.lat, r: o.r })), ...movers.map(m => ({ n: m.n, lat: Math.sin(lastT * Math.PI * 2 / m.period) * m.amp, r: m.r }))];
   sp.avoid = avoidList;
-  return { update, collide, dispose() { scene.remove(group); }, statics, movers, pads };
+  return { update, collide, rampAt, ramps, dispose() { scene.remove(group); }, statics, movers, pads };
 }

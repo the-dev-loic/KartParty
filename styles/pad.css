@@ -96,3 +96,12 @@ body::before { content: ''; position: fixed; inset: 0; background-image: radial-
 .chars button, .choice .opt, #join input { border-width: 3px; }
 .panel { background: linear-gradient(180deg, rgba(255,250,242,.97), rgba(241,247,255,.97)); }
 .wheel-ring { background: radial-gradient(circle, #fff 0 35%, transparent 36%); }
+/* v2.6 : mon kart (style, roues, photo) */
+#join, #lobbyPanel { overflow-y: auto; max-height: 100%; }
+.look { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.lrow { display: flex; gap: 5px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.lrow .lt { font-size: 12px; font-weight: 800; opacity: .7; width: 46px; text-align: right; }
+.lrow button, .lrow .lbtn { font: inherit; font-size: 15px; padding: 3px 8px; border-radius: 12px; border: 2px solid #e8dcef; background: #fff; display: flex; align-items: center; gap: 3px; cursor: pointer; }
+.lrow button small { font-size: 11px; font-weight: 700; }
+.lrow button.on { border-color: #7b5cd6; background: #efe8ff; }
+.lphoto { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid #7b5cd6; }

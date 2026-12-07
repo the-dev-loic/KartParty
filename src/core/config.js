@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '2.5.0',
+  version: '2.6.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -41,9 +41,9 @@ export const CONFIG = {
   bots: {
     max: 7, defaultCount: 3, defaultLevel: 1,
     levels: [
-      { name: 'Facile',    lookAhead: 9,  steerGain: 2.2, wander: 0.6, throttle: 0.82, brakeBend: 0.10, cornerSpeed: 0.55, drift: false },
-      { name: 'Moyen',     lookAhead: 10, steerGain: 2.6, wander: 0.4, throttle: 0.93, brakeBend: 0.14, cornerSpeed: 0.70, drift: false },
-      { name: 'Difficile', lookAhead: 11, steerGain: 3.0, wander: 0.2, throttle: 1.00, brakeBend: 0.20, cornerSpeed: 0.85, drift: true },
+      { name: 'Facile',    lookAhead: 9,  steerGain: 2.2, wander: 0.6, throttle: 0.82, brakeBend: 0.10, cornerSpeed: 0.55, drift: false, startSkill: 0.1 },
+      { name: 'Moyen',     lookAhead: 10, steerGain: 2.6, wander: 0.4, throttle: 0.93, brakeBend: 0.14, cornerSpeed: 0.70, drift: false, startSkill: 0.35 },
+      { name: 'Difficile', lookAhead: 11, steerGain: 3.0, wander: 0.2, throttle: 1.00, brakeBend: 0.20, cornerSpeed: 0.85, drift: true, startSkill: 0.7 },
     ],
   },
   items: {
@@ -58,6 +58,10 @@ export const CONFIG = {
   assist: { lookAhead: 10, gain: 3.2, blend: 0.75, maxSpeed: 0.8 }, // aide au pilotage (mode enfant / réglage manette)
   grandPrix: { tracks: ['prairie', 'plage', 'chateau'], points: [15, 12, 10, 8, 6, 4, 2, 1] },
   tracks: ['prairie', 'plage', 'chateau', 'desert', 'volcan', 'neige'],
+  // v2.6 : du piment — tremplins/figures, départ canon, aspiration
+  fun: { rampMinSpeed: 12, jumpFactor: 0.36, jumpMax: 12, gravity: 30, trickBoostTime: 1.0, trickBoostMul: 1.4,
+    startWindow: 0.6, startBoostTime: 1.2, startBoostMul: 1.45,
+    draftDist: 18, draftMinSpeed: 18, draftTime: 1.1, draftBoostTime: 0.9, draftBoostMul: 1.25 },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

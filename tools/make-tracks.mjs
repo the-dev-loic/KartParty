@@ -58,8 +58,9 @@ function makeObstacles(sp, t) {
   const avoid = [0, ...CONFIG.items.boxRows.map(f => Math.round(f * N))];
   const ok = i => i > 110 && i < N - 70 && turn(i) < 0.32 && avoid.every(a => Math.abs(i - a) > 30);
   const used = [], far = i => used.every(u => Math.min(Math.abs(i - u), N - Math.abs(i - u)) > 55);
-  const pick = () => { for (let tries = 0; tries < 400; tries++) { const i = Math.floor(rng() * N); if (ok(i) && far(i)) { used.push(i); return i; } } return -1; };
-  const obstacles = [], pads = [], movers = [];
+  const pick = (extra = () => true) => { for (let tries = 0; tries < 800; tries++) { const i = Math.floor(rng() * N); if (ok(i) && far(i) && extra(i)) { used.push(i); return i; } } return -1; };
+  const obstacles = [], pads = [], movers = [], ramps = [];
+  for (let n = 0; n < 2; n++) { const i = pick(j => turn((j + 22) % N) < 0.35 && turn((j + 40) % N) < 0.4 && turn((j + 8) % N) < 0.3); if (i >= 0) ramps.push({ i }); } // tremplins d'abord : il faut de la ligne droite pour atterrir
   const W = t.width / 2 - 1.2;
   for (let n = 0; n < 2; n++) { const i = pick(); if (i >= 0) movers.push({ k: 'boule', i, amp: +(W - 1).toFixed(1), period: +(3.6 + rng() * 1.6).toFixed(1) }); }
   for (let n = 0; n < 3; n++) { const i = pick(); if (i >= 0) pads.push({ i, lat: [-4, 0, 4][Math.floor(rng() * 3)] }); }
@@ -69,7 +70,7 @@ function makeObstacles(sp, t) {
     else if (form < 0.75) { obstacles.push({ k, i, lat: +(side * 1.5).toFixed(1) }); obstacles.push({ k, i: i + 1, lat: +(side * (W - 0.5)).toFixed(1) }); } // bloque un côté
     else { obstacles.push({ k, i, lat: 0 }); } // au milieu
   }
-  return { obstacles, pads, movers };
+  return { obstacles, pads, movers, ramps };
 }
 
 let ok = true;
@@ -88,7 +89,7 @@ for (const t of tracks) {
   const lakeD = (t.terrain.lakes || []).concat(t.terrain.flats || []).map(L => Math.round(sp.locate(L.x, L.z).dist - t.width / 2 - L.r * (L.ice ? 1.1 : 1.5)));
   const bad = minD < need || maxG > 0.16 || lakeD.some(d => d < 0);
   if (bad) ok = false;
-  console.log(`${t.id}: longueur ${sp.length} m, écart mini ${minD.toFixed(1)} (>= ${need}), pente max ${(maxG * 100).toFixed(1)} %, marge lacs/plateaux ${lakeD}, obstacles ${def.obstacles.length} + ${def.movers.length} rochers + ${def.pads.length} turbos ${bad ? '❌' : '✅'}`);
+  console.log(`${t.id}: longueur ${sp.length} m, écart mini ${minD.toFixed(1)} (>= ${need}), pente max ${(maxG * 100).toFixed(1)} %, marge lacs/plateaux ${lakeD}, obstacles ${def.obstacles.length} + ${def.movers.length} rochers + ${def.pads.length} turbos + ${def.ramps.length} tremplins ${bad ? '❌' : '✅'}`);
   writeFileSync(new URL(`../data/tracks/${t.id}.json`, import.meta.url), JSON.stringify(def));
 }
 if (!ok) process.exit(1);

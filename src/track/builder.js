@@ -152,7 +152,7 @@ export function buildTrack(sp, def) {
       parts.push({ geometry: board, color: '#ffd23f' });
       for (const px of [-1.2, 1.2]) parts.push({ geometry: new THREE.CylinderGeometry(0.08, 0.08, 1.2, 5).translate(px, 0.6, 0).rotateY(sgn.ang).translate(sgn.x, sgn.y, sgn.z), color: '#2b2d42' });
       for (let c = -1; c <= 1; c++) { // chevrons ▶ dans le sens du virage
-        const tri = new THREE.ConeGeometry(0.45, 0.7, 3); tri.rotateZ(tr2 > 0 ? Math.PI / 2 : -Math.PI / 2); tri.scale(1, 1, 0.3);
+        const tri = new THREE.ConeGeometry(0.45, 0.7, 3); tri.rotateZ(tr2 > 0 ? -Math.PI / 2 : Math.PI / 2); // pointe du côté où tourne la route tri.scale(1, 1, 0.3);
         tri.translate(c * 0.95, 1.6, -0.15); tri.rotateY(sgn.ang + Math.PI); tri.translate(sgn.x, sgn.y, sgn.z);
         parts.push({ geometry: tri, color: '#2b2d42' });
       }

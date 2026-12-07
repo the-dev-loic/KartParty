@@ -1,4 +1,5 @@
 // Messages échangés hôte ↔ manette. Courts, versionnés, validés à la réception.
+import { cleanLook } from '../ui/look.js';
 export const PROTOCOL_VERSION = 2;
 
 export const MSG = {
@@ -8,6 +9,7 @@ export const MSG = {
   IN: 'in',           // pad → host  { s, g, b, d, i, a (aide au pilotage), seq }
   MENU: 'menu',       // pad → host  { action }  (ok = lancer / rejouer, pour le chef)
   PICK: 'pick',       // pad → host  { character }
+  LOOK: 'look',       // pad/PC → host  { kart, wheels, photo } (v2.6, personnalisation)
   PING: 'ping',       // pad → host  { ts }
   PONG: 'pong',       // host → pad  { ts }
   RTT: 'rtt',         // pad → host  { ms }
@@ -32,7 +34,10 @@ export function sanitize(msg) {
         color: /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : null,
         character: /^[a-z]{1,16}$/.test(msg.character) ? msg.character : null,
         kind: msg.kind === 'pc' ? 'pc' : 'pad',
+        look: cleanLook(msg.look),
       };
+    case MSG.LOOK:
+      return { t: MSG.LOOK, look: cleanLook(msg.look) };
     case MSG.PICK:
       return /^[a-z]{1,16}$/.test(msg.character) ? { t: MSG.PICK, character: msg.character } : null;
     case MSG.IN:

@@ -6,6 +6,7 @@ import { createPad } from '../net/transport.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
 import { createMinimap } from '../ui/minimap.js';
+import { lookPicker, DEFAULT_LOOK } from '../ui/look.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic } from '../audio/sfx.js';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,8 @@ $('name').value = store.get('name', '');
 let color = store.get('color', CONFIG.colors[Math.floor(Math.random() * CONFIG.colors.length)]);
 let character = store.get('character', characters[0].id);
 let token = store.get('token', '');
+let look = (() => { try { return { ...DEFAULT_LOOK, ...JSON.parse(store.get('look', '{}')) }; } catch { return { ...DEFAULT_LOOK }; } })();
+const picker = lookPicker($('look'), look, l => { look = l; try { store.set('look', JSON.stringify(l)); } catch {} if (me && net?.isOpen()) net.send({ t: MSG.LOOK, look }); });
 $('colors').innerHTML = CONFIG.colors.map(c => `<button data-c="${c}" style="background:${c}" aria-label="couleur"></button>`).join('');
 $('chars').innerHTML = characters.map(c => `<button data-id="${c.id}"><span>${c.emoji}</span><small>${c.name}</small></button>`).join('');
 const paintChoice = () => {
@@ -55,7 +58,7 @@ for (const id of ['room', 'name']) $(id).addEventListener('keydown', e => { if (
 function connect(name) {
   net?.destroy();
   net = createPad(code, {
-    onOpen: () => net.send({ t: MSG.JOIN, v: PROTOCOL_VERSION, token, name, color, character, kind: 'pc' }),
+    onOpen: () => net.send({ t: MSG.JOIN, v: PROTOCOL_VERSION, token, name, color, character, kind: 'pc', look }),
     onMessage: handle,
     onClose: () => { if (me) { toast('Connexion perdue, reconnexion…'); retry(name); } },
     onError: err => {
@@ -89,7 +92,7 @@ async function handle(m) {
       break;
     }
     case MSG.SNAP: if (!loadingTrack) game.applySnapshot(m); break;
-    case MSG.STATE: st = m; break;
+    case MSG.STATE: st = m; if (m.custom) picker.setCustom(m.custom); break;
   }
 }
 
@@ -144,7 +147,7 @@ function hud() {
 
   let center = '';
   if (phase === 'lobby') center = 'En attente du départ… (c’est l’écran hôte qui lance)';
-  else if (phase === 'countdown') { const c = Math.max(1, CONFIG.race.countdown - Math.floor(game.phaseTime)); center = `<span class="big">${c}</span>`; if (c !== lastCount) { lastCount = c; sfx.count?.(); } }
+  else if (phase === 'countdown') { const c = Math.max(1, CONFIG.race.countdown - Math.floor(game.phaseTime)); center = `<span class="big">${c}</span><br><small>🚀 Accélère juste avant le départ</small>`; if (c !== lastCount) { lastCount = c; sfx.count?.(); } }
   else if (phase === 'race' && game.phaseTime < 1.2) { center = '<span class="big go">GO !</span>'; lastCount = -1; }
   else if (phase === 'race' && r.lap.finished) center = `🏁 ${ordinal(r.position)} — ${fmtTime(r.lap.finishTime)}`;
   $('center').innerHTML = center;

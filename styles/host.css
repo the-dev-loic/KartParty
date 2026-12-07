@@ -207,3 +207,5 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 #hud.mm-center #minimap { right: auto; left: 50%; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(190px, 20vw); height: min(190px, 20vw); }
 #hud.mm-center.n2 .chip.time, #hud.mm-center.n4 .chip.time { transform: translate(-50%, calc(-50% - min(95px, 10vw) - 26px)); } /* le chrono passe au-dessus de la carte */
 #hud.mm-center.n3 #hRank { left: calc(50% + min(95px, 10vw) + 20px); top: calc(50% + 24px); }
+.custom { display: flex; gap: 12px; justify-content: center; font-size: 13px; font-weight: 700; margin: 0 0 8px; } .custom label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+#count .ctip { margin: 8px 0 0; font-size: 18px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }

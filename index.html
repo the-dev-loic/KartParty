@@ -51,6 +51,10 @@
     <p class="hint"><b id="url"></b></p>
     <div id="code" title="Code du salon">····</div>
     <p id="ip" class="ip hidden"></p>
+    <div class="custom" title="Ce que les joueurs peuvent personnaliser">
+      <label><input id="allowKarts" type="checkbox" checked> 🏎️ Karts &amp; roues</label>
+      <label><input id="allowPhotos" type="checkbox" checked> 📷 Photos</label>
+    </div>
     <p id="status" class="status">Connexion au réseau…</p>
     <ul id="players"></ul>
     <p class="kbhelp">⌨️ Sur PC : <b>flèches</b> (Maj droite dérape, Ctrl droit objet) · <b>WASD</b> (Espace dérape, E objet). Appuie pour rejoindre.</p>
@@ -77,7 +81,7 @@
     <ol id="hRank"></ol>
     <canvas id="minimap" aria-label="Mini-carte"></canvas>
   </div>
-  <div id="count" class="hidden"><div class="lamps"><i></i><i></i><i></i><i class="g"></i></div><b id="countNum"></b></div>
+  <div id="count" class="hidden"><div class="lamps"><i></i><i></i><i></i><i class="g"></i></div><b id="countNum"></b><p class="ctip">🚀 Accélère juste avant le vert = départ canon</p></div>
   <aside id="results" class="hidden">
     <h2>Résultats 🏆</h2>
     <p id="resSub" class="small"></p>

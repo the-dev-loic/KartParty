@@ -119,7 +119,7 @@ export function updateKartMesh(mesh, k, dt, sp) {
   const far = sp?.terrain && Math.abs(k.lateral) > sp.width / 2 + 2;
   const y = far ? sp.heightAt(k.x, k.z, k.trackIndex) - 0.1 : sp?.hasRelief ? sp.h[k.trackIndex] + (Math.abs(k.lateral) > sp.width / 2 ? -0.1 : 0) : 0;
   k.y = k.y == null ? y : k.y + (y - k.y) * Math.min(1, dt * 12);
-  mesh.position.set(k.x, k.y, k.z);
+  mesh.position.set(k.x, k.y + (k.jy || 0), k.z);
   if (far) { // hors piste : le kart suit la pente du terrain
     const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
     mesh.rotation.x = Math.atan((sp.heightAt(k.x + fx * 1.5, k.z + fz * 1.5, k.trackIndex) - sp.heightAt(k.x - fx * 1.5, k.z - fz * 1.5, k.trackIndex)) / 3);
@@ -127,7 +127,7 @@ export function updateKartMesh(mesh, k, dt, sp) {
     const dir = -Math.sin(k.heading) * sp.tan[k.trackIndex][0] - Math.cos(k.heading) * sp.tan[k.trackIndex][1];
     mesh.rotation.x = Math.atan(sp.slope(k.trackIndex) * dir);
   }
-  mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0) + (k.spinAngle || 0);
+  mesh.rotation.y = k.heading + (k.drift ? k.drift * 0.35 : 0) + (k.spinAngle || 0) + (k.trickA || 0); // + vrille de la figure
   const ud = mesh.userData;
   ud.bubble.visible = k.shield > 0;
   mesh.scale.setScalar(k.shock > 0 ? 0.65 : 1);

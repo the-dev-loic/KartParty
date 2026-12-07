@@ -135,3 +135,9 @@
 
 ## v2.5 — Mini-carte ✅
 - Tracé, lacs, turbos et un point par kart ; au milieu de l'écran partagé, en bas à droite en plein écran, en bas à gauche sur les PC en ligne.
+
+## v2.6 — Piment + personnalisation ✅
+- Flèches corrigées (chevrons des turbos et panneaux de virage).
+- Tremplins avec figures (turbo à l'atterrissage), départ canon, aspiration, secousses de caméra.
+- Personnalisation : 4 karts, 4 roues, photo (sinon l'emoji du personnage) sur le casque et au dos ; l'écran autorise ou non karts et photos.
+- Idées : pièces à ramasser sur la piste, objets bonus (bombe), coupe GP 2.

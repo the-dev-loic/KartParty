@@ -17,7 +17,10 @@ import { toonColors, mergeColored, withOutline } from '../render/style.js';
 
 const STEP = 1 / 60;
 
-export async function createGame(canvas, { onPhase, onEvent } = {}) {
+export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) {
+  // Événements de jeu → l'hôte (sons, bannières) ; certains font aussi trembler la caméra du joueur concerné
+  const SHAKE = { hit: 0.9, wall: 0.35, bump: 0.3, land: 0.45, trick: 0.5, fall: 0.8, shock: 0.6 };
+  const onEvent = (ev, r, ...a) => { if (SHAKE[ev] && r?.cam) r.cam.shake = Math.max(r.cam.shake || 0, SHAKE[ev]); onEventRaw?.(ev, r, ...a); };
   let def = null, sp = null, items = null, trackGroup = null, obstacles = null;
   const characters = await (await fetch('data/characters.json')).json();
   const charOf = id => characters.find(c => c.id === id) || null;
@@ -87,19 +90,21 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     r.kart = createKart(g.x, g.z, g.heading); r.kart.trackIndex = g.i;
     r.lap = createLapState(); r.position = r.player.slot + 1;
     items.resetKart(r.kart); r.kart.classMul = opts.speedMul; r.prevUse = 0; r.botUseAt = 0; r.trace = [];
-    r.cam.snap = true; r.podium = false;
+    r.cam.snap = true; r.podium = false; r.startPress = null; r.prevD = 0; r.lastIndex = null;
     updateKartMesh(r.mesh, r.kart, 0, sp);
   }
+  const lookKey = l => l ? `${l.kart}|${l.wheels}|${l.photo ? l.photo.length + l.photo.slice(-24) : ''}` : '';
   function syncPlayers(players) {
     const ids = new Set(players.map(p => p.id));
     for (const [id, r] of racers) if (!ids.has(id)) { scene.remove(r.mesh); racers.delete(id); }
     for (const p of players) {
       let r = racers.get(p.id);
-      if (r && (r.charId !== p.character || r.color !== p.color)) { // personnage ou couleur changés : nouveau modèle
-        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character)); r.charId = p.character; r.color = p.color; scene.add(r.mesh); setKartShadow(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
+      const lk = lookKey(p.look);
+      if (r && (r.charId !== p.character || r.color !== p.color || r.lookKey !== lk)) { // personnage, couleur ou kart changés : nouveau modèle
+        scene.remove(r.mesh); r.mesh = makeKartMesh(p.color, charOf(p.character), p.look || {}); r.charId = p.character; r.color = p.color; r.lookKey = lk; scene.add(r.mesh); setKartShadow(r.mesh); updateKartMesh(r.mesh, r.kart, 0, sp);
       }
       if (!r) {
-        r = { player: p, charId: p.character, color: p.color, mesh: makeKartMesh(p.color, charOf(p.character)), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 1300), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
+        r = { player: p, charId: p.character, color: p.color, lookKey: lk, mesh: makeKartMesh(p.color, charOf(p.character), p.look || {}), cam: { camera: new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 1300), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true } };
         scene.add(r.mesh); racers.set(p.id, r); placeOnGrid(r); setKartShadow(r.mesh);
       }
       if (p.bot && !r.brain) r.brain = createBrain(p.bot.level, p.slot + 1);
@@ -122,15 +127,31 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   // ---------- Simulation ----------
   function simulate(dt) {
     phaseTime += dt;
-    if (phase === 'countdown' && phaseTime >= CONFIG.race.countdown) setPhase('race');
+    if (phase === 'countdown' && phaseTime >= CONFIG.race.countdown) {
+      // Départ canon : gaz enfoncé pendant la dernière fenêtre du décompte (pas avant !)
+      const F = CONFIG.fun;
+      for (const r of racers.values()) {
+        const t = r.brain ? (Math.random() < r.brain.L.startSkill ? CONFIG.race.countdown - 0.3 : -1) : r.startPress;
+        if (t != null && t >= CONFIG.race.countdown - F.startWindow) { r.kart.boost = F.startBoostTime; r.kart.boostMul = F.startBoostMul; onEvent('startboost', r); }
+      }
+      setPhase('race');
+    }
     const racing = phase === 'race';
     if (racing) raceTime += dt;
     for (const r of racers.values()) {
       const done = r.lap.finished && phase !== 'lobby';
       const input = done ? { s: 0, g: 0, b: 1, d: 0 } : r.brain ? (phase === 'lobby' ? { s: 0, g: 0, b: 0, d: 0 } : botInput(r.brain, r.kart, sp, dt)) : r.player.input;
-      const assisted = !r.brain && !done && (opts.kid || input.a) ? assist(r.kart, input) : input;
+      if (phase === 'countdown' && !r.brain) { if (input.g && r.startPress == null) r.startPress = phaseTime; if (!input.g) r.startPress = null; } // il faut garder le gaz enfoncé depuis l'appui
+      let assisted = !r.brain && !done && (opts.kid || input.a) ? assist(r.kart, input) : input;
+      if (r.kart.air) { // en l'air : Dérapage = figure (pas de dérapage)
+        if (input.d && !r.prevD && !r.kart.trick) { r.kart.trick = 1; r.kart.trickA = 0; }
+        assisted = { ...assisted, d: 0 };
+      }
+      r.prevD = input.d;
       r.kart.noOffroad = !r.brain && (opts.kid || !!input.a);
       stepKart(r.kart, assisted, dt, sp, phase === 'countdown');
+      airStep(r, dt);
+      draftStep(r, dt);
       const ob = obstacles.collide(r.kart);
       if (ob && !ob.pad && phase === 'race' && Math.abs(r.kart.speed) > 5) onEvent?.('wall', r);
       if (ob?.pad && phase === 'race') onEvent?.('pad', r);
@@ -157,6 +178,37 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
       const all = rank([...racers.values()]);
       if (all.length && (all.every(r => r.lap.finished) || (firstFinish && raceTime - firstFinish > CONFIG.race.endAfterFirstSec))) setPhase('results');
     }
+  }
+
+  // ---------- Tremplins (sauts + figures) et aspiration ----------
+  function airStep(r, dt) {
+    const k = r.kart, F = CONFIG.fun;
+    if (!k.air) {
+      const ramp = obstacles.rampAt(k, r.lastIndex ?? k.trackIndex);
+      if (ramp && k.speed > F.rampMinSpeed) { k.air = true; k.vy = Math.min(F.jumpMax, k.speed * F.jumpFactor); k.jy = 0.05; k.trick = r.brain && Math.random() < r.brain.L.startSkill ? 1 : 0; k.trickA = 0; onEvent('jump', r); }
+    } else {
+      k.jy += k.vy * dt; k.vy -= F.gravity * dt;
+      if (k.trick) k.trickA = Math.min(Math.PI * 2, (k.trickA || 0) + dt * 14);
+      if (k.jy <= 0) {
+        k.jy = 0; k.air = false;
+        if (k.trick) { k.boost = F.trickBoostTime; k.boostMul = F.trickBoostMul; onEvent('trick', r); } else onEvent('land', r);
+        k.trick = 0; k.trickA = 0;
+      }
+    }
+    r.lastIndex = k.trackIndex;
+  }
+  function draftStep(r, dt) {
+    const k = r.kart, F = CONFIG.fun;
+    if (phase !== 'race' || k.speed < F.draftMinSpeed || k.boost > 0) { k.draft = Math.max(0, (k.draft || 0) - dt * 2); return; }
+    const fx = -Math.sin(k.heading), fz = -Math.cos(k.heading);
+    let behind = false;
+    for (const o of racers.values()) {
+      if (o === r) continue;
+      const dx = o.kart.x - k.x, dz = o.kart.z - k.z, along = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
+      if (along > 3 && along < F.draftDist && side < 2.2) { behind = true; break; }
+    }
+    k.draft = behind ? (k.draft || 0) + dt : Math.max(0, (k.draft || 0) - dt * 2);
+    if (k.draft >= F.draftTime) { k.draft = 0; k.boost = F.draftBoostTime; k.boostMul = F.draftBoostMul; onEvent('draft', r); }
   }
 
   // Aide au pilotage : on mélange la direction du joueur avec celle de la piste (il ne peut presque plus sortir).
@@ -218,7 +270,9 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     const a = c.snap ? 1 : 1 - Math.exp(-C.smooth * dt);
     c.snap = false;
     c.pos.lerp(target, a); c.look.lerp(look, a);
-    c.camera.position.copy(c.pos); c.camera.lookAt(c.look);
+    c.camera.position.copy(c.pos);
+    if (c.shake > 0.01) { const a = c.shake * 0.5; c.camera.position.x += (Math.random() - 0.5) * a; c.camera.position.y += (Math.random() - 0.5) * a; c.camera.position.z += (Math.random() - 0.5) * a; c.shake *= Math.exp(-6 * dt); }
+    c.camera.lookAt(c.look);
     c.camera.fov = C.fov + Math.max(0, k.speed) / CONFIG.kart.maxSpeed * 10 + (k.boost > 0 ? 6 : 0);
   }
 
@@ -304,6 +358,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
     if (k.offroad && sp2 > 6 && chance(0.3)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.3, z, { vy: 1.2, spread: 1, color: '#a8977a', size: 0.55, life: 0.8, growth: 3 }); }
     if (k.drift && chance(0.6)) for (const s2 of [-1, 1]) { const [x, z] = back(s2 * 1.05); fx.emit(x, y + 0.2, z, { vy: 1, spread: 0.8, color: '#d6d6d6', size: 0.55, life: 0.9, growth: 3.2 }); }
     if (k.boost > 0 && chance(1)) for (const s2 of [-0.32, 0.32]) { const [x, z] = back(s2, 1.95); fx.emit(x, y + 0.62, z, { vx: -fx0 * 6, vz: -fz0 * 6, spread: 0.6, color: Math.random() < 0.5 ? '#ffd23f' : '#ff9f43', size: 0.55, life: 0.3, growth: 0.4 }); }
+    if (k.draft > 0.25 && chance(0.8)) { const [x, z] = back((Math.random() - 0.5) * 2.4, -1.5); fx.emit(x, y + 0.6 + Math.random(), z, { vx: -fx0 * 10, vz: -fz0 * 10, spread: 0.2, color: '#ffffff', size: 0.18, life: 0.35, growth: 0.2 }); } // aspiration : filets d'air
     if (k.spin > 0 && chance(0.25)) fx.emit(k.x, y + 2.6, k.z, { vy: 1.5, spread: 2, color: '#ffd23f', size: 0.5, life: 0.6, growth: 1 });
     if (sp2 > 3 && !k.offroad && chance(0.04)) { const [x, z] = back(0, 2); fx.emit(x, y + 0.5, z, { vy: 0.6, spread: 0.3, color: '#ececf2', size: 0.35, life: 0.5, growth: 2 }); }
   }
@@ -373,7 +428,7 @@ export async function createGame(canvas, { onPhase, onEvent } = {}) {
   }
 
   // ---------- Mode en ligne : l'hôte envoie des instantanés, un PC distant les affiche ----------
-  const KF = ['x', 'z', 'y', 'heading', 'speed', 'steerIn', 'drift', 'driftCharge', 'boost', 'spin', 'spinAngle', 'shield', 'shock', 'star', 'celebrate', 'trackIndex', 'lateral', 'coins', 'rolling'];
+  const KF = ['x', 'z', 'y', 'heading', 'speed', 'steerIn', 'drift', 'driftCharge', 'boost', 'spin', 'spinAngle', 'shield', 'shock', 'star', 'celebrate', 'trackIndex', 'lateral', 'coins', 'rolling', 'jy', 'trickA', 'draft'];
   const r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v ? 1 : 0;
   function snapshot() {
     return {
