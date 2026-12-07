@@ -132,3 +132,6 @@
 - Vraies ombres, reflets du ciel (carrosseries, casques, eau), asphalte/sol texturés, herbe en touffes, soleil et halo, eau qui ondule, décor découpé en morceaux (moins de calcul).
 - Réglage Graphismes : Auto (haute à 1-2 vues, moyenne à 3-4), Basse, Moyenne, Haute.
 - L'écran affiche l'IP du serveur local (QR et lien sans « localhost »).
+
+## v2.5 — Mini-carte ✅
+- Tracé, lacs, turbos et un point par kart ; au milieu de l'écran partagé, en bas à droite en plein écran, en bas à gauche sur les PC en ligne.

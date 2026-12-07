@@ -6,6 +6,7 @@ import { createHost, usesServer } from '../net/transport.js';
 import { Room, makeRoomCode } from '../net/room.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
+import { createMinimap } from '../ui/minimap.js';
 import { BOT_NAMES } from '../race/bots.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic, setVolumes } from '../audio/sfx.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
@@ -397,7 +398,22 @@ async function showRecord() {
 
 const itemEmoji = id => game.items.data.items[id]?.emoji || '';
 const ROLL = ['🍄', '🍌', '🟢', '🔴', '⚡', '⭐', '🛡️', '🪙'];
+// Mini-carte : au milieu de l'écran partagé (là où les vues se rejoignent), en bas à droite en plein écran.
+const minimap = createMinimap($('minimap'));
+let minimapFor = null;
+function updateMinimap() {
+  const ph = game.phase, show = ph === 'race' || ph === 'countdown';
+  $('minimap').classList.toggle('hidden', !show);
+  if (!show) return;
+  const n = game.views.length;
+  $('hud').classList.toggle('mm-center', n >= 2);
+  const key = game.def.id + ':' + $('minimap').clientWidth;
+  if (minimapFor !== key) { minimap.layout(game.track, game.def); minimapFor = key; }
+  minimap.draw(game.racers, game.views.map(v => v.racer.player.id));
+}
+
 function updateHud() {
+  updateMinimap();
   const ph = game.phase;
   if (ph === 'countdown') { const n = Math.ceil(CONFIG.race.countdown - game.phaseTime); const txt = n > 0 ? n : 'GO'; if ($('countNum').textContent !== String(txt)) { $('countNum').textContent = txt; if (n > 0) sfx.count(); document.querySelectorAll('#count .lamps i').forEach((l, k) => l.classList.toggle('on', k < 3 ? n > 0 && k < 4 - n : n <= 0)); } }
   if (ph === 'race') { const hs = game.views.map(v => Math.max(0, v.racer.kart.speed) / CONFIG.kart.maxSpeed); setEngine(hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 0, hs.length > 0); }

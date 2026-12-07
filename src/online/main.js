@@ -5,6 +5,7 @@ import { MSG, PROTOCOL_VERSION } from '../net/protocol.js';
 import { createPad } from '../net/transport.js';
 import { createGame } from '../core/game.js';
 import { fmtTime, ordinal } from '../ui/format.js';
+import { createMinimap } from '../ui/minimap.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic } from '../audio/sfx.js';
 
 const $ = id => document.getElementById(id);
@@ -111,9 +112,18 @@ setInterval(() => { if (me && performance.now() - lastHost > 3000 && net) { toas
 // ---------- HUD + sons ----------
 const ROLL = ['🍄', '🍌', '🟢', '🔴', '⚡', '⭐', '🛡️', '🪙'];
 let lastPhase = '', lastCount = -1, lastLap = 1, musicTheme = null;
+const minimap = createMinimap($('minimap'));
+let minimapFor = null;
 function hud() {
   const r = me && game.racers.get(me.playerId);
   const phase = game.phase;
+  const showMap = !!r && (phase === 'race' || phase === 'countdown');
+  $('minimap').classList.toggle('hidden', !showMap);
+  if (showMap) {
+    const key = game.def.id + ':' + $('minimap').clientWidth;
+    if (minimapFor !== key) { minimap.layout(game.track, game.def); minimapFor = key; }
+    minimap.draw(game.racers, [me.playerId]);
+  }
   if (phase !== lastPhase) {
     if (phase === 'race') sfx.go?.();
     if (phase === 'results' && r?.lap.finished) sfx.finish?.();

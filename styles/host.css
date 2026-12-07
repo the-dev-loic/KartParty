@@ -202,3 +202,8 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 .ip { margin: 2px 0 8px; font-size: 14px; padding: 6px 10px; border-radius: 12px; background: #e8f1ff; cursor: pointer; }
 .ip b { font-size: 17px; letter-spacing: .5px; color: #2a4fb0; user-select: all; }
 .ip small { opacity: .65; }
+/* v2.5 : mini-carte — plein écran : en bas à droite ; écran partagé : au milieu, là où les vues se rejoignent */
+#minimap { position: absolute; right: 16px; bottom: 64px; width: min(200px, 22vw); height: min(200px, 22vw); pointer-events: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
+#hud.mm-center #minimap { right: auto; left: 50%; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(190px, 20vw); height: min(190px, 20vw); }
+#hud.mm-center.n2 .chip.time, #hud.mm-center.n4 .chip.time { transform: translate(-50%, calc(-50% - min(95px, 10vw) - 26px)); } /* le chrono passe au-dessus de la carte */
+#hud.mm-center.n3 #hRank { left: calc(50% + min(95px, 10vw) + 20px); top: calc(50% + 24px); }
