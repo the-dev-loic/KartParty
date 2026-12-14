@@ -1,6 +1,6 @@
 // Tous les réglages du jeu. Ne rien mettre en dur ailleurs.
 export const CONFIG = {
-  version: '2.6.0',
+  version: '2.7.0',
   net: {
     peerPrefix: 'kartparty-v1-',      // ID PeerJS de l'hôte = prefix + code salon
     codeLetters: 'ABCDEFGHJKMNPQRSTUVWXYZ', // sans I, L, O (confusions)
@@ -36,7 +36,7 @@ export const CONFIG = {
     wallBounce: 0.35,
     radius: 1.3, bump: 0.6, // chocs entre karts
     slopeAccel: 22,         // effet de la pente (≈ g × facteur arcade)
-    drift: { minSpeed: 12, turnBoost: 1.45, grip: 2.2, chargePerSec: 1, levels: [0.8, 1.8], boost: [1.25, 1.4], boostTime: [0.7, 1.1] },
+    drift: { minSpeed: 12, turnBoost: 1.45, grip: 2.2, chargePerSec: 1, levels: [0.8, 1.8, 3.0], boost: [1.25, 1.4, 1.55], boostTime: [0.7, 1.1, 1.5] }, // 3e niveau (v2.7) = ultra mini-turbo violet
   },
   bots: {
     max: 7, defaultCount: 3, defaultLevel: 1,
@@ -62,6 +62,13 @@ export const CONFIG = {
   fun: { rampMinSpeed: 12, jumpFactor: 0.36, jumpMax: 12, gravity: 30, trickBoostTime: 1.0, trickBoostMul: 1.4,
     startWindow: 0.6, startBoostTime: 1.2, startBoostMul: 1.45,
     draftDist: 18, draftMinSpeed: 18, draftTime: 1.1, draftBoostTime: 0.9, draftBoostMul: 1.25 },
+  // v2.7 : adrénaline — pièces sur la piste, rattrapage, dépassements, trophées, niveaux
+  thrill: {
+    coinRows: [0.06, 0.31, 0.6, 0.88], coinsPerRow: 6, coinGap: 3.2, coinRadius: 1.9, coinRespawn: 8,
+    catchup: { enabled: true, dist: 120, bonus: 0.07, botAheadSlow: 0.06 }, // derrière le 1er : jusqu'à +7 % de vitesse ; bot loin devant le meilleur humain : jusqu'à −6 %
+    posHold: 0.45,          // une place doit tenir ce temps avant d'être annoncée (pas de clignotement côte à côte)
+    xp: { finish: 40, place: [60, 45, 35, 28, 22, 16, 10, 6], award: 25, overtake: 3, coin: 1, levelStep: 60 },
+  },
   race: { laps: 3, countdown: 3, endAfterFirstSec: 25, gridSpacing: 5, gridRowGap: 10 },
   camera: { distance: 9, height: 4.2, lookAhead: 6, smooth: 6, fov: 62 },
 };

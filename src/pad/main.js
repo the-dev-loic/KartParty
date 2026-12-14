@@ -127,9 +127,10 @@ function onState(m) {
   let t;
   if (phase === 'lobby') t = `En attente du départ… (${m.players} pilote${m.players > 1 ? 's' : ''})`;
   else if (phase === 'countdown') t = 'Prêt… 🚦';
-  else if (phase === 'race') t = m.finished ? `Arrivé ${ord(m.pos)} 🏁` : `${ord(m.pos)} / ${m.players} · Tour ${m.lap}/${m.laps}`;
+  else if (phase === 'race') t = (m.finished ? `Arrivé ${ord(m.pos)} 🏁` : `${ord(m.pos)} / ${m.players} · ${m.lap === m.laps && m.laps > 1 ? 'Dernier tour 🔥' : `Tour ${m.lap}/${m.laps}`}`) + (m.endsIn != null && !m.finished ? ` · ⏱ ${m.endsIn} s` : '');
   else t = `🏆 ${ord(m.pos)} / ${m.players}`;
   $('info').textContent = t;
+  $('info').classList.toggle('hurry', m.endsIn != null && m.endsIn <= 10);
   // 🎁 affiche l'objet tenu
   const ITEMS = { turbo: '🍄', banane: '🍌', verte: '🟢', rouge: '🔴', eclair: '⚡', etoile: '⭐', bouclier: '🛡️', pieces: '🪙' };
   const btn = document.querySelector('.pad-btn.item');
@@ -147,6 +148,18 @@ function onState(m) {
   $('lobbyMsg').textContent = 'La course se lance depuis l’écran 🖥️';
   $('resultsPanel').classList.toggle('hidden', phase !== 'results');
   $('resTitle').textContent = `🏆 Tu es ${ord(m.pos)} !`;
+  // v2.7 : niveau, XP gagnée, trophées
+  const lvlHtml = extra => m.lvl ? `<span>Niv. ${m.lvl} · ${m.title}</span><span class="bar"><i style="width:${Math.round((m.xpFrac || 0) * 100)}%"></i></span>${extra}` : '';
+  $('lvlLobby').classList.toggle('hidden', !m.lvl); $('lvlLobby').innerHTML = lvlHtml('');
+  const res = m.res;
+  $('lvlRes').classList.toggle('hidden', !m.lvl || !res);
+  const resKey = res ? res.gain + ':' + m.lvl : '';
+  if (res && $('lvlRes').dataset.k !== resKey) {
+    $('lvlRes').dataset.k = resKey;
+    $('lvlRes').innerHTML = lvlHtml(`<span class="gain">+${res.gain} XP</span>${res.levelUp ? '<span class="up">Niveau ⬆️</span>' : ''}`);
+    if (res.levelUp) vibrate(200);
+  }
+  $('myAwards').innerHTML = (res?.awards || []).map(a => `<li>${a.replace(/[&<>]/g, '')}</li>`).join('');
   $('resMsg').textContent = 'L’écran relance une course 🖥️';
   if (changed && phase === 'countdown' && control === 'tilt') toast('Tiens ton volant droit… 🛞');
 }

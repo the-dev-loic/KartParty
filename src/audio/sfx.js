@@ -52,6 +52,15 @@ export const sfx = {
   lap: () => [659, 784, 1047].forEach((f, i) => tone({ f, t: 0.14, v: 0.22, delay: i * 0.1, type: 'triangle' })),
   finish: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ f, t: i === 5 ? 0.6 : 0.16, v: 0.25, delay: i * 0.13, type: 'square' })),
   click: () => tone({ f: 700, t: 0.05, v: 0.12, type: 'triangle' }),
+  // v2.7
+  pickup: () => { tone({ f: 1319, t: 0.05, v: 0.12, type: 'square' }); tone({ f: 1976, t: 0.12, v: 0.12, delay: 0.05, type: 'square' }); },
+  up: () => [784, 1047].forEach((f, i) => tone({ f, t: 0.1, v: 0.16, delay: i * 0.06, type: 'triangle' })),
+  down: () => tone({ f: 330, f2: 220, t: 0.18, v: 0.12, type: 'triangle' }),
+  turbo: lvl => { tone({ f: 260 + lvl * 90, f2: 900 + lvl * 300, t: 0.3 + lvl * 0.08, v: 0.16, type: 'sawtooth' }); noise({ t: 0.3, v: 0.1, f: 2500 + lvl * 800 }); if (lvl >= 3) [1047, 1319, 1568].forEach((f, i) => tone({ f, t: 0.09, v: 0.12, delay: 0.05 + i * 0.05, type: 'square' })); },
+  finalLap: () => [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone({ f, t: i === 5 ? 0.5 : 0.1, v: 0.24, delay: [0, 0.12, 0.24, 0.36, 0.5, 0.64][i], type: 'square' })),
+  award: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone({ f, t: 0.12, v: 0.12, delay: i * 0.07, type: 'triangle' })),
+  levelUp: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ f, t: i === 4 ? 0.5 : 0.12, v: 0.2, delay: i * 0.09, type: 'square' })),
+  tick: () => tone({ f: 1760, t: 0.04, v: 0.1, type: 'square' }),
   join: () => [523, 784].forEach((f, i) => tone({ f, t: 0.12, v: 0.2, delay: i * 0.08, type: 'triangle' })),
 };
 
@@ -90,11 +99,12 @@ const deg = (root, d) => root + MAJOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7
 let music = null;
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 function kick(t) { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + 0.2); }
-export function playMusic(name) {
+// fast = dernier tour : un peu plus vite et un ton plus haut (ça monte la pression)
+export function playMusic(name, { fast = false } = {}) {
   if (!ctx) return;
-  if (music?.name === name) return;
+  if (music?.name === name && music.fast === fast) return;
   stopMusic();
-  const S = SONGS[name] || SONGS.prairie, step16 = 60 / S.bpm / 4;
+  const S0 = SONGS[name] || SONGS.prairie, S = fast ? { ...S0, bpm: S0.bpm * 1.18, root: S0.root + 2 } : S0, step16 = 60 / S.bpm / 4;
   let step = 0, next = ctx.currentTime + 0.1;
   const timer = setInterval(() => {
     while (next < ctx.currentTime + 0.25) {
@@ -113,6 +123,6 @@ export function playMusic(name) {
       next += step16; step++;
     }
   }, 50);
-  music = { name, timer };
+  music = { name, timer, fast };
 }
 export function stopMusic() { if (music) { clearInterval(music.timer); music = null; } }

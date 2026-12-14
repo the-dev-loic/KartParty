@@ -44,16 +44,20 @@ export const getProfile = token => db.get('profiles', token);
 
 // ---------- Records par circuit ----------
 export async function recordResult(trackId, results) {
-  // results : [{ token, name, character, position, time, bestLap, bot }]
-  const out = { newRecord: null, newBestLap: null };
+  // results : [{ token, name, character, position, time, bestLap, bot, xp }]
+  const out = { newRecord: null, newBestLap: null, xp: {} };
   const rec = (await db.get('records', trackId)) || { id: trackId, bestTime: null, bestLap: null };
   for (const r of results) {
-    if (r.bot || r.time == null) continue;
-    if (!rec.bestTime || r.time < rec.bestTime.time) { rec.bestTime = { time: r.time, name: r.name, character: r.character, date: new Date().toISOString() }; out.newRecord = r; }
-    if (r.bestLap && (!rec.bestLap || r.bestLap < rec.bestLap.time)) { rec.bestLap = { time: r.bestLap, name: r.name, character: r.character, date: new Date().toISOString() }; out.newBestLap = r; }
+    if (r.bot) continue;
+    if (r.time != null && (!rec.bestTime || r.time < rec.bestTime.time)) { rec.bestTime = { time: r.time, name: r.name, character: r.character, date: new Date().toISOString() }; out.newRecord = r; }
+    if (r.time != null && r.bestLap && (!rec.bestLap || r.bestLap < rec.bestLap.time)) { rec.bestLap = { time: r.bestLap, name: r.name, character: r.character, date: new Date().toISOString() }; out.newBestLap = r; }
     if (r.token) {
       const p = await db.get('profiles', r.token);
-      if (p) { p.races++; if (r.position === 1) p.wins++; if (r.position <= 3) p.podiums++; await db.put('profiles', p); }
+      if (p) {
+        p.races++; if (r.position === 1) p.wins++; if (r.position <= 3) p.podiums++;
+        if (r.xp) { const before = p.xp || 0; p.xp = before + r.xp; (out.xp ||= {})[r.token] = { before, after: p.xp, gain: r.xp }; } // v2.7 : niveaux
+        await db.put('profiles', p);
+      }
     }
   }
   await db.put('records', rec);

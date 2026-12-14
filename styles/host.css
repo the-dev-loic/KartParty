@@ -209,3 +209,22 @@ body.racing #tools { top: auto; bottom: 12px; right: 12px; opacity: .4; transfor
 #hud.mm-center.n3 #hRank { left: calc(50% + min(95px, 10vw) + 20px); top: calc(50% + 24px); }
 .custom { display: flex; gap: 12px; justify-content: center; font-size: 13px; font-weight: 700; margin: 0 0 8px; } .custom label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
 #count .ctip { margin: 8px 0 0; font-size: 18px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+
+/* ---------- v2.7 : adrénaline ---------- */
+.view .vpos.up { animation: posUp .6s ease-out; } .view .vpos.down { animation: posDown .6s ease-out; }
+@keyframes posUp { 0% { transform: scale(1.5); background: #c9f7d6; } 100% { transform: scale(1); } }
+@keyframes posDown { 0% { transform: scale(.85); background: #ffd6d6; } 100% { transform: scale(1); } }
+.view .vbanner.good { text-shadow: 0 5px 0 #1f8f4e; } .view .vbanner.bad { text-shadow: 0 5px 0 #a33; font-size: 4.5vmin; }
+.view .vbanner.ultra { text-shadow: 0 5px 0 #7b2cbf, 0 0 24px #c77dff; }
+.view .vcoins.full { background: #ffe58a; } .view .vcoins.pop { animation: pop2 .3s cubic-bezier(.2,1.6,.4,1); }
+.view .vlap.final { background: #ff5d73; color: #fff; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+.chip.endsin { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); background: #ff5d73; color: #fff; font-weight: 900; font-size: 22px; padding: 4px 16px; border-radius: 16px; box-shadow: 0 4px 0 rgba(0,0,0,.18); z-index: 5; }
+.chip.endsin.hurry { animation: pulse .5s ease-in-out infinite; }
+#players .lvl, #resList .lvl { font-size: 12px; font-weight: 800; background: #6a4c93; color: #fff; border-radius: 8px; padding: 1px 6px; margin-left: 6px; }
+#resList .xp { font-size: 13px; color: #1f8f4e; font-weight: 800; margin-left: 6px; }
+#resList .xp.up { color: #fff; background: #1f8f4e; border-radius: 8px; padding: 1px 6px; }
+.awards h3 { margin: 10px 0 6px; } .awards ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; text-align: left; }
+.awards li { display: flex; gap: 8px; align-items: center; background: #f4ecff; border-radius: 12px; padding: 5px 10px; font-weight: 700; font-size: 16px; opacity: 0; animation: awardIn .45s cubic-bezier(.2,1.5,.4,1) forwards; }
+.awards li .ae { font-size: 24px; } .awards li small { margin-left: auto; color: #6a4c93; font-weight: 600; }
+@keyframes awardIn { from { opacity: 0; transform: translateX(30px) scale(.8); } to { opacity: 1; transform: none; } }

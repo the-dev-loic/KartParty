@@ -10,6 +10,7 @@ import { createLapState, updateLap, rank } from '../race/ranking.js';
 import { createBrain, botInput } from '../race/bots.js';
 import { createItems } from '../race/items.js';
 import { createObstacles } from '../race/obstacles.js';
+import { createCoins } from '../race/coins.js';
 import { createSky } from '../render/sky.js';
 import { makeEnvironment, buildGrass, resolveQuality, SUN_DIR } from '../render/quality.js';
 import { createParticles, CONFETTI } from '../render/particles.js';
@@ -20,8 +21,21 @@ const STEP = 1 / 60;
 export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) {
   // Événements de jeu → l'hôte (sons, bannières) ; certains font aussi trembler la caméra du joueur concerné
   const SHAKE = { hit: 0.9, wall: 0.35, bump: 0.3, land: 0.45, trick: 0.5, fall: 0.8, shock: 0.6 };
-  const onEvent = (ev, r, ...a) => { if (SHAKE[ev] && r?.cam) r.cam.shake = Math.max(r.cam.shake || 0, SHAKE[ev]); onEventRaw?.(ev, r, ...a); };
-  let def = null, sp = null, items = null, trackGroup = null, obstacles = null;
+  const onEvent = (ev, r, ...a) => { if (SHAKE[ev] && r?.cam) r.cam.shake = Math.max(r.cam.shake || 0, SHAKE[ev]); if (phase === 'race') countStat(ev, r, a[0]); onEventRaw?.(ev, r, ...a); };
+  // v2.7 : statistiques de course (pour les trophées et l'expérience)
+  const newStats = () => ({ coins: 0, tricks: 0, drafts: 0, falls: 0, turbos: 0, ultras: 0, overtakes: 0, hits: 0, startboost: 0 });
+  function countStat(ev, r, a) {
+    const s = r?.stats; if (!s) return;
+    if (ev === 'coin') s.coins++;
+    else if (ev === 'trick') s.tricks++;
+    else if (ev === 'draft') s.drafts++;
+    else if (ev === 'fall') s.falls++;
+    else if (ev === 'startboost') s.startboost++;
+    else if (ev === 'miniturbo') { s.turbos++; if (a === 3) s.ultras++; }
+    else if (ev === 'overtake') s.overtakes += a || 1;
+    else if ((ev === 'hit' || ev === 'shock') && a && a !== r && a.stats) a.stats.hits++;
+  }
+  let def = null, sp = null, items = null, trackGroup = null, obstacles = null, coins = null;
   const characters = await (await fetch('data/characters.json')).json();
   const charOf = id => characters.find(c => c.id === id) || null;
 
@@ -45,7 +59,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     const d = typeof source === 'string' ? await (await fetch(`data/tracks/${source}.json`)).json() : source;
     setGhost(null);
     if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
-    items?.dispose(); obstacles?.dispose();
+    items?.dispose(); obstacles?.dispose(); coins?.dispose();
     def = d; sp = buildSpline(def);
     sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear();
     hemi.groundColor.set(def.terrain ? '#5a4c36' : def.theme.grass);
@@ -57,6 +71,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     applyQuality();
     obstacles = createObstacles(scene, sp, def);
     buildPodium();
+    coins = createCoins(scene, sp, def, { onEvent: (...a) => onEvent?.(...a) });
     items = createItems(scene, sp, itemData, { onEvent: (...a) => onEvent?.(...a) });
     items.setEnabled(opts.items);
     for (const r of racers.values()) placeOnGrid(r);
@@ -91,6 +106,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     r.lap = createLapState(); r.position = r.player.slot + 1;
     items.resetKart(r.kart); r.kart.classMul = opts.speedMul; r.prevUse = 0; r.botUseAt = 0; r.trace = [];
     r.cam.snap = true; r.podium = false; r.startPress = null; r.prevD = 0; r.lastIndex = null;
+    r.stats = newStats(); r.shownPos = null; r.posT = 0; r.startPos = r.player.slot + 1;
     updateKartMesh(r.mesh, r.kart, 0, sp);
   }
   const lookKey = l => l ? `${l.kart}|${l.wheels}|${l.photo ? l.photo.length + l.photo.slice(-24) : ''}` : '';
@@ -118,7 +134,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
   function start() {
     if (phase !== 'lobby' && phase !== 'results') return;
     for (const r of racers.values()) placeOnGrid(r);
-    items.reset(racers);
+    items.reset(racers); coins.reset();
     raceTime = 0; firstFinish = 0;
     setPhase('countdown');
   }
@@ -149,7 +165,12 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
       }
       r.prevD = input.d;
       r.kart.noOffroad = !r.brain && (opts.kid || !!input.a);
+      const charge = r.kart.drift ? r.kart.driftCharge : 0;
       stepKart(r.kart, assisted, dt, sp, phase === 'countdown');
+      if (charge && !r.kart.drift && r.kart.boost > 0) { // dérapage relâché : mini-turbo bleu / orange / ultra violet
+        const D = CONFIG.kart.drift, lvl = D.levels.filter(l => charge >= l).length;
+        if (lvl && r.kart.boostMul === D.boost[lvl - 1]) onEvent('miniturbo', r, lvl);
+      }
       airStep(r, dt);
       draftStep(r, dt);
       const ob = obstacles.collide(r.kart);
@@ -174,10 +195,61 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     bumpKarts();
     obstacles.update(raceTime);
     items.update(dt, racers, racing);
+    coins.update(dt, racers, racing);
     if (racing) {
       const all = rank([...racers.values()]);
+      announcePositions(all, dt);
+      catchUp(all);
       if (all.length && (all.every(r => r.lap.finished) || (firstFinish && raceTime - firstFinish > CONFIG.race.endAfterFirstSec))) setPhase('results');
     }
+  }
+
+  // ---------- v2.7 : dépassements annoncés, rattrapage ----------
+  // Une nouvelle place doit tenir un instant (deux karts côte à côte ne font pas clignoter l'annonce).
+  function announcePositions(all, dt) {
+    for (const r of all) {
+      if (r.shownPos == null) { r.shownPos = r.position; r.startPos = r.position; continue; }
+      if (r.position === r.shownPos || r.lap.finished) { r.posT = 0; continue; }
+      r.posT += dt;
+      if (r.posT < CONFIG.thrill.posHold) continue;
+      const gain = r.shownPos - r.position; r.shownPos = r.position; r.posT = 0;
+      onEvent(gain > 0 ? 'overtake' : 'overtaken', r, Math.abs(gain));
+    }
+  }
+  // Rattrapage : un peu plus de vitesse quand on est loin du 1er ; un bot loin devant le meilleur humain ralentit un peu.
+  // Les courses restent serrées, donc palpitantes jusqu'au bout.
+  function catchUp(all) {
+    const C = CONFIG.thrill.catchup, live = all.filter(r => !r.lap.finished);
+    for (const r of all) r.kart.catchMul = 1;
+    if (!C.enabled || live.length < 2) return;
+    const lead = live[0].lap.progress, humans = live.filter(r => !r.brain), best = humans.length && all.some(r => r.brain) ? humans[0].lap.progress : null;
+    const f = x => Math.max(0, Math.min(1, x / C.dist));
+    for (const r of live) {
+      let m = 1 + C.bonus * f(lead - r.lap.progress);
+      if (r.brain && best != null) m *= 1 - C.botAheadSlow * f(r.lap.progress - best);
+      r.kart.catchMul = m;
+    }
+  }
+  // Trophées de fin de course : chacun peut briller pour autre chose que la victoire.
+  const AWARDS = [
+    { id: 'tour', emoji: '⚡', title: 'Tour le plus rapide', val: r => r.lap.bestLap ? -r.lap.bestLap : null, min: -Infinity },
+    { id: 'remontada', emoji: '🚀', title: 'Remontada', val: r => (r.startPos || 0) - r.position, min: 2 },
+    { id: 'sniper', emoji: '🎯', title: 'Tireur d’élite', val: r => r.stats.hits, min: 2 },
+    { id: 'derapage', emoji: '🌀', title: 'Roi du dérapage', val: r => r.stats.turbos + r.stats.ultras * 0.5, min: 3 },
+    { id: 'chasseur', emoji: '💨', title: 'Chasseur', val: r => r.stats.overtakes, min: 4 },
+    { id: 'pieces', emoji: '🪙', title: 'Collectionneur', val: r => r.stats.coins, min: 6 },
+    { id: 'voltige', emoji: '🤸', title: 'Voltigeur', val: r => r.stats.tricks, min: 2 },
+    { id: 'plouf', emoji: '💦', title: 'Roi du plongeon', val: r => r.stats.falls, min: 2 },
+  ];
+  function awards(max = 5) {
+    const out = [];
+    for (const A of AWARDS) {
+      let top = null, best = A.min;
+      for (const r of racers.values()) { const v = r.stats ? A.val(r) : null; if (v != null && v >= best && (top == null || v > best)) { best = v; top = r; } }
+      if (top) out.push({ id: A.id, emoji: A.emoji, title: A.title, racerId: top.player.id, value: A.id === 'tour' ? -best : A.id === 'derapage' ? top.stats.turbos : best, human: !top.brain });
+    }
+    out.sort((a, b) => b.human - a.human); // les humains d'abord
+    return out.slice(0, max);
   }
 
   // ---------- Tremplins (sauts + figures) et aspiration ----------
@@ -432,7 +504,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
   const r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v ? 1 : 0;
   function snapshot() {
     return {
-      ph: phase, pt: r2(phaseTime), rt: r2(raceTime), tr: def.id, laps,
+      ph: phase, pt: r2(phaseTime), rt: r2(raceTime), tr: def.id, laps, ff: r2(firstFinish), co: coins.exportState(),
       k: [...racers.values()].map(r => [r.player.id, ...KF.map(f => r2(r.kart[f] || 0)), r.kart.offroad ? 1 : 0, r.kart.item || '', r.position, r.lap.lap || 1, r.lap.finished ? 1 : 0, r2(r.lap.finishTime || 0)]),
       it: items.exportState(),
     };
@@ -450,7 +522,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
       r.lap.lap = row[n + 4]; r.lap.finished = !!row[n + 5]; r.lap.finishTime = row[n + 6];
       for (let f = 5; f < n; f++) r.kart[KF[f]] = row[f + 1];
     }
-    items.applyRemote(s.it);
+    items.applyRemote(s.it); coins.applyRemote(s.co); firstFinish = s.ff || 0;
   }
   // Interpolation entre les 2 derniers instantanés, avec ~1 instantané de retard pour rester fluide.
   function interpolate() {
@@ -472,7 +544,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
 
   function frame(dt) {
     updateLights();
-    if (remote) { interpolate(); phaseTime += dt; if (phase === 'race') raceTime += dt; obstacles.update(raceTime); }
+    if (remote) { interpolate(); phaseTime += dt; if (phase === 'race') raceTime += dt; obstacles.update(raceTime); coins.animate(dt); }
     else {
       acc += Math.min(dt, 0.1);
       while (acc >= STEP) { simulate(STEP); acc -= STEP; }
@@ -497,6 +569,8 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     },
     get views() { return viewIds.map((id, i) => ({ racer: racers.get(id), rect: rects[i] })); },
     setGhost, get hasGhost() { return !!ghost; },
+    awards, get coins() { return coins; },
+    get endsIn() { return phase === 'race' && firstFinish ? Math.max(0, CONFIG.race.endAfterFirstSec - (raceTime - firstFinish)) : null; },
     setLaps(n) { laps = n; }, get laps() { return laps; },
     setQuality(level) { qualityLevel = level || 'auto'; applyQuality(); resize(); }, get quality() { return { level: qualityLevel, ...quality }; },
     setOptions(o) { Object.assign(opts, o); items?.setEnabled(opts.items); for (const r of racers.values()) r.kart.classMul = opts.speedMul; },

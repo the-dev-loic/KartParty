@@ -11,6 +11,7 @@ import { cleanLook, KARTS, WHEELS } from '../ui/look.js';
 import { BOT_NAMES } from '../race/bots.js';
 import { unlock, sfx, setEngine, playMusic, stopMusic, setVolumes } from '../audio/sfx.js';
 import { initPwa, install, share, isStandalone, reloadKeepingSeat } from '../app/pwa.js';
+import { levelOf, raceXp } from '../ui/level.js';
 import { saveProfile, recordResult, getRecord, getSetting, setSetting, saveGhost, getGhost } from '../data/db.js';
 
 const $ = id => document.getElementById(id);
@@ -97,7 +98,7 @@ function handle(connId, m) {
     if (!res) { host.send(connId, { t: MSG.FULL }); return; }
     const p = res.player;
     host.send(connId, { t: MSG.WELCOME, v: PROTOCOL_VERSION, playerId: p.id, token: p.token, slot: p.slot, color: p.color, name: p.name, character: p.character, reconnected: res.reconnected });
-    saveProfile(p);
+    saveProfile(p).then(pr => { p.xp = pr?.xp || 0; renderPlayers(); }); // v2.7 : niveau du pilote
     if (!res.reconnected) sfx.join();
     playersChanged();
     return;
@@ -127,7 +128,7 @@ function renderPlayers() {
   const humans = room.players.map(p => `
     <li class="${p.connected ? '' : 'off'}">
       <span class="emo">${emoji(p.character)}</span><span class="dot" style="background:${p.color}"></span>
-      <span class="name">${esc(p.name)}${p.kind === 'pc' ? '<span class="pc">💻</span>' : ''}</span>
+      <span class="name">${esc(p.name)}${p.kind === 'pc' ? '<span class="pc">💻</span>' : ''}${p.xp != null ? `<span class="lvl" title="${levelOf(p.xp).title}">Niv. ${levelOf(p.xp).level}</span>` : ''}</span>
       <span class="meta" data-rtt="${p.id}">${p.connected ? (p.rtt != null ? p.rtt + ' ms' : '…') : 'déconnecté'}</span>
     </li>`).join('');
   $('players').innerHTML = humans || (netMode === 'online' ? '<li class="off"><span class="name">En attente de joueurs… ouvre le lien sur les autres PC 💻</span></li>' : '<li class="off"><span class="name">En attente de joueurs… scanne le QR code 📱</span></li>');
@@ -332,7 +333,8 @@ function onPhase(phase) {
   $('results').classList.toggle('hidden', phase !== 'results');
   $('count').classList.toggle('hidden', phase !== 'countdown');
   if (phase === 'countdown') { $('countNum').textContent = ''; document.querySelectorAll('#count .lamps i').forEach(l => l.classList.remove('on')); }
-  if (phase === 'race') { for (const { racer } of game.views) if (!(racer.kart.boost > 0)) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
+  if (phase === 'countdown') for (const p of room.players) p.lastRes = null;
+  if (phase === 'race') { finalLapMusic = false; for (const { racer } of game.views) if (!(racer.kart.boost > 0)) viewBanner(racer, 'Partez ! 🏁', 900); sfx.go(); playMusic(game.def.theme.decor || 'prairie'); }
   if (phase === 'lobby') playMusic('lobby');
   if (phase === 'results') { stopMusic(); sfx.finish(); }
   if (phase !== 'race') setEngine(0, false);
@@ -359,8 +361,21 @@ function onEvent(ev, r) {
   if (ev === 'shock') { rumble(p, 200); viewBanner(r, '⚡ Rétréci !', 1200); }
   if (ev === 'shield') { rumble(p, 80); viewBanner(r, '🛡️ Protégé !', 900); }
   if (ev === 'use' && arguments[2] === 'etoile') viewBanner(r, '⭐ Invincible !', 1200);
-  if (ev === 'lap') { rumble(p, 120); viewBanner(r, r.lap.lap === game.laps ? 'Dernier tour !' : `Tour ${r.lap.lap}`, 1200); }
-  if (ev === 'finish') { rumble(p, 300); viewBanner(r, `${ordinal(r.position)} ! 🎉`, 3000); }
+  if (ev === 'lap') {
+    const final = r.lap.lap === game.laps;
+    rumble(p, final ? 250 : 120); viewBanner(r, final ? 'Dernier tour ! 🔥' : `Tour ${r.lap.lap}`, final ? 1800 : 1200, final ? 'ultra' : '', 2);
+    if (final && seen && !finalLapMusic) { finalLapMusic = true; sfx.finalLap(); playMusic(game.def.theme.decor || 'prairie', { fast: true }); } // la musique accélère
+  }
+  if (ev === 'finish') { rumble(p, 300); viewBanner(r, r.position === 1 ? 'Victoire ! 🏆' : `${ordinal(r.position)} ! 🎉`, 3000, r.position === 1 ? 'ultra' : '', 3); }
+  // v2.7 : pièces, mini-turbos, dépassements
+  if (ev === 'coin') { if (seen) sfx.pickup(); const c = viewEl(p.id)?.querySelector('.vcoins'); if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+  if (ev === 'miniturbo') {
+    const lvl = arguments[2]; rumble(p, 30 + lvl * 30);
+    if (seen) sfx.turbo(lvl);
+    if (lvl >= 2) viewBanner(r, lvl === 3 ? 'ULTRA turbo ! 💜' : 'Super turbo ! 🔥', 800, lvl === 3 ? 'ultra' : '', 0);
+  }
+  if (ev === 'overtake') { rumble(p, 60); flashPos(r, 'up'); viewBanner(r, `▲ ${ordinal(r.position)} !`, 900, 'good', 0); if (seen) sfx.up(); }
+  if (ev === 'overtaken') { flashPos(r, 'down'); viewBanner(r, `▼ ${ordinal(r.position)}`, 700, 'bad', 0); if (seen) sfx.down(); }
 }
 const lastRumble = new Map();
 function rumble(p, ms) {
@@ -371,18 +386,39 @@ function rumble(p, ms) {
   host.send(p.connId, { t: MSG.RUMBLE, ms });
 }
 
-const bannerTimers = new Map();
-function viewBanner(r, text, ms) {
+let finalLapMusic = false;
+function flashPos(r, cls) { const el = viewEl(r.player.id)?.querySelector('.vpos'); if (!el) return; el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(cls); }
+const bannerTimers = new Map(), bannerPrio = new Map();
+// prio : une annonce de dépassement (0) ne cache pas « Dernier tour ! » (2) encore affiché
+function viewBanner(r, text, ms, cls = '', prio = 1) {
   const b = viewEl(r.player.id)?.querySelector('.vbanner'); if (!b) return;
-  b.textContent = text; b.classList.remove('hidden');
+  const cur = bannerPrio.get(r.player.id);
+  if (cur && cur.until > performance.now() && cur.prio > prio) return;
+  bannerPrio.set(r.player.id, { prio, until: performance.now() + ms });
+  b.textContent = text; b.className = 'vbanner ' + cls;
   clearTimeout(bannerTimers.get(r.player.id));
   bannerTimers.set(r.player.id, setTimeout(() => b.classList.add('hidden'), ms));
 }
 
+const AWARD_TXT = { tour: v => fmtTime(v), remontada: v => `+${v} places`, sniper: v => `${v} touches`, derapage: v => `${v} mini-turbos`, chasseur: v => `${v} dépassements`, pieces: v => `${v} pièces`, voltige: v => `${v} figures`, plouf: v => `${v} plongeons` };
+function renderResList(list, xp = {}) {
+  $('resList').innerHTML = list.map(r => {
+    const x = xp[r.player.id];
+    const lv = x ? `<span class="lvl">Niv. ${levelOf(x.after).level}</span><span class="xp${x.levelUp ? ' up' : ''}">+${x.gain} XP${x.levelUp ? ' ⬆️' : ''}</span>` : '';
+    return `<li><b>${ordinal(r.position)}</b><span class="emo">${emoji(r.player.character)}</span>${esc(r.player.name)}${r.player.bot ? ' 🤖' : ''}${lv}
+    <span class="t">${r.lap.finished ? fmtTime(r.lap.finishTime) : 'abandon'}</span></li>`;
+  }).join('');
+}
 async function showResults() {
   const list = [...game.racers.values()].sort((a, b) => a.position - b.position);
-  $('resList').innerHTML = list.map(r => `<li><b>${ordinal(r.position)}</b><span class="emo">${emoji(r.player.character)}</span>${esc(r.player.name)}${r.player.bot ? ' 🤖' : ''}
-    <span class="t">${r.lap.finished ? fmtTime(r.lap.finishTime) : 'abandon'}</span></li>`).join('');
+  renderResList(list);
+  // v2.7 : trophées (révélés un par un) + expérience
+  const aw = game.awards();
+  const nameOf = id => game.racers.get(id)?.player;
+  $('awards').classList.toggle('hidden', !aw.length);
+  $('awardList').innerHTML = aw.map((a, i) => { const pl = nameOf(a.racerId); return `<li style="animation-delay:${0.5 + i * 0.4}s"><span class="ae">${a.emoji}</span><span><b>${a.title}</b><br>${emoji(pl?.character)} ${esc(pl?.name || '')}</span><small>${AWARD_TXT[a.id]?.(a.value) ?? ''}</small></li>`; }).join('');
+  aw.forEach((a, i) => setTimeout(() => game.phase === 'results' && sfx.award(), 500 + i * 400));
+  const awardCount = id => aw.filter(a => a.racerId === id).length;
   $('resRecord').textContent = '';
   // Grand Prix : points
   $('gpStand').classList.toggle('hidden', !gp);
@@ -401,7 +437,19 @@ async function showResults() {
   const out = await recordResult(game.def.id, list.map(r => ({
     token: r.player.token || null, name: r.player.name, character: r.player.character, position: r.position,
     time: r.lap.finished ? r.lap.finishTime : null, bestLap: r.lap.bestLap || null, bot: !!r.player.bot || isKb(r.player),
+    xp: r.player.bot || isKb(r.player) ? 0 : raceXp({ position: r.position, finished: r.lap.finished, awards: awardCount(r.player.id), overtakes: r.stats?.overtakes || 0, coins: r.stats?.coins || 0 }),
   })));
+  const xpById = {};
+  let anyUp = false;
+  for (const r of list) {
+    const x = r.player.token && out.xp?.[r.player.token]; if (!x) continue;
+    const levelUp = levelOf(x.after).level > levelOf(x.before).level; anyUp ||= levelUp;
+    xpById[r.player.id] = { ...x, levelUp };
+    const p = room.players.find(q => q.id === r.player.id);
+    if (p) { p.xp = x.after; p.lastRes = { gain: x.gain, levelUp, awards: aw.filter(a => a.racerId === p.id).map(a => a.emoji + ' ' + a.title) }; }
+  }
+  renderResList(list, xpById);
+  if (anyUp) setTimeout(() => game.phase === 'results' && sfx.levelUp(), 700 + aw.length * 400);
   // Fantôme : on garde le parcours du nouveau record
   if (out.newRecord) {
     const holder = list.find(r => r.player.name === out.newRecord.name && !r.player.bot);
@@ -442,16 +490,22 @@ function updateHud() {
   if (ph !== 'race' && ph !== 'countdown') return;
   const all = [...game.racers.values()].sort((a, b) => a.position - b.position);
   $('hTime').textContent = fmtTime(game.raceTime);
+  // v2.7 : après la 1re arrivée, compte à rebours de fin de course
+  const end = game.endsIn, endEl = $('hEnd');
+  endEl.classList.toggle('hidden', end == null);
+  if (end != null) { const n = Math.ceil(end); if (endEl.dataset.n !== String(n)) { endEl.dataset.n = n; endEl.querySelector('b').textContent = n; endEl.classList.toggle('hurry', n <= 10); if (n <= 5 && n > 0) sfx.tick(); } }
   for (const { racer: r } of game.views) {
     const el = viewEl(r.player.id); if (!el) continue;
     el.querySelector('.p').textContent = r.position;
     el.querySelector('.of').textContent = '/' + all.length;
     el.querySelector('.l').textContent = Math.max(1, r.lap.lap);
+    el.querySelector('.vlap').classList.toggle('final', r.lap.lap === game.laps && game.laps > 1 && !r.lap.finished);
     el.querySelector('.vboost').textContent = r.kart.boost > 0 ? '🔥' : r.kart.drift ? '💨' : '';
     const k = r.kart, ic = el.querySelector('.ic');
     ic.textContent = k.rolling > 0 ? ROLL[Math.floor(performance.now() / 90) % ROLL.length] : k.item ? itemEmoji(k.item) : '';
     el.querySelector('.vitem').classList.toggle('full', !!k.item);
     el.querySelector('.c').textContent = k.coins || 0;
+    el.querySelector('.vcoins').classList.toggle('full', (k.coins || 0) >= CONFIG.items.maxCoins);
   }
   $('hRank').innerHTML = all.map(x => `<li><span class="dot" style="background:${x.player.color}"></span>${x.position}. ${esc(x.player.name)}${x.lap.finished ? ' 🏁' : ''}</li>`).join('');
 }
@@ -467,6 +521,8 @@ setInterval(() => {
       t: MSG.STATE, custom, phase: game.phase, leader: room.leader === p, players: game.racers.size,
       character: p.character, item: r?.kart?.item || null, rolling: (r?.kart?.rolling || 0) > 0, coins: r?.kart?.coins || 0,
       pos: r?.position || 0, lap: Math.max(1, r?.lap?.lap || 1), laps: game.laps, finished: !!r?.lap?.finished,
+      ...(p.xp != null ? { lvl: levelOf(p.xp).level, xpFrac: +levelOf(p.xp).frac.toFixed(2), title: levelOf(p.xp).title } : {}),
+      res: game.phase === 'results' ? p.lastRes || null : null, endsIn: game.endsIn == null ? null : Math.ceil(game.endsIn),
     });
     const el = document.querySelector(`[data-rtt="${p.id}"]`);
     if (el && p.rtt != null) el.textContent = p.rtt + ' ms';
