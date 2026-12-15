@@ -1,3 +1,4 @@
+@import url(fonts.css);
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #fffaf2; font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: #2b2d42; touch-action: none; overscroll-behavior: none; }
 /* #app est tourné en paysage par orientation.js si le téléphone est en portrait. */
@@ -105,3 +106,47 @@ body::before { content: ''; position: fixed; inset: 0; background-image: radial-
 .lrow button small { font-size: 11px; font-weight: 700; }
 .lrow button.on { border-color: #7b5cd6; background: #efe8ff; }
 .lphoto { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid #7b5cd6; }
+
+/* ===== v3.0 : manette « cockpit » — sombre, verre fumé, boutons mats, typo condensée ===== */
+:root { --ink: #f4f6fa; --dim: #a7afbf; --line: rgba(255,255,255,.14); --line-2: rgba(255,255,255,.28); --accent: #ff2d3d; --accent-2: #c8102e; --amber: #ffb400; }
+html, body { background: radial-gradient(120% 90% at 50% 0%, #1e2330 0%, #0e1117 55%, #07080b 100%); color: var(--ink); font-family: var(--f-ui); }
+body::before { background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 28px 28px; }
+h1, h2, .card h2, .panel h2 { font-family: var(--f-race); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #fff; text-shadow: none; }
+#join h1 { color: #fff; text-shadow: none; font-size: 34px; } #join h1 span { color: var(--accent); }
+#join label { color: var(--dim); }
+#join input { background: rgba(0,0,0,.35); color: #fff; border: 1px solid var(--line-2); border-radius: 8px; }
+#join input:focus { outline: none; border-color: var(--accent); }
+#colors button { border: 2px solid rgba(0,0,0,.6); box-shadow: none; } #colors button.sel { outline: 3px solid #fff; outline-offset: 2px; }
+.msg { color: #ff8a95; }
+.gum { font-family: var(--f-race); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; border-radius: 8px; background: linear-gradient(180deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 20px rgba(200,16,46,.4), 0 1px 0 rgba(255,255,255,.3) inset; }
+.gum:active { transform: translateY(1px); box-shadow: 0 3px 10px rgba(200,16,46,.4); }
+.gum.small { background: rgba(255,255,255,.1); box-shadow: none; border: 1px solid var(--line-2); font-style: normal; }
+.card, .panel { background: linear-gradient(180deg, rgba(28,32,44,.96), rgba(12,14,20,.97)); color: var(--ink); }
+.card { border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.overlay { background: rgba(7,8,11,.86); color: #fff; font-family: var(--f-race); font-style: italic; text-transform: uppercase; letter-spacing: .5px; }
+.tip, .choice .opt small { color: var(--dim); }
+.choice .opt, .chars button, .lrow button, .lrow .lbtn { background: rgba(255,255,255,.06); color: #fff; border: 1px solid var(--line); box-shadow: none; border-radius: 10px; }
+.choice .opt.sel, .chars button.sel, .lrow button.on { border-color: var(--accent); background: rgba(255,45,61,.18); box-shadow: 0 0 0 1px var(--accent) inset; }
+.chars button.sel { transform: none; }
+.tool { background: rgba(255,255,255,.07); border: 1px solid var(--line); box-shadow: none; border-radius: 10px; }
+.toast { background: rgba(22,26,36,.95); border: 1px solid var(--line); border-radius: 10px; }
+#pad header .me { border: 0; border-left: 5px solid rgba(255,255,255,.85); border-radius: 6px; font-family: var(--f-race); text-transform: uppercase; letter-spacing: .5px; box-shadow: none; }
+#info { font-family: var(--f-race); font-size: 18px; letter-spacing: .3px; }
+.rtt { color: var(--dim); }
+/* boutons de conduite : caoutchouc sombre, liseré de couleur, appui = lueur */
+.pad-btn { border: 1px solid rgba(255,255,255,.12); border-radius: 18px; background: linear-gradient(180deg, #2a2f3b, #161920); color: #fff; text-shadow: none;
+  box-shadow: 0 6px 0 #07080b, 0 10px 24px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.08) inset; }
+.pad-btn::after { display: none; }
+.pad-btn small { font-family: var(--f-race); text-transform: uppercase; letter-spacing: 1px; color: var(--dim); font-size: 14px; }
+.pad-btn::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 8px; height: 4px; border-radius: 2px; background: var(--k, #fff); opacity: .9; }
+.arrow { --k: #3ea6ff; } .gas { --k: #2fd17a; } .brake { --k: #ff8c3a; } .drift { --k: #33d6c9; } .item { --k: var(--amber); }
+.arrow, .gas, .brake, .drift, .item { background: linear-gradient(180deg, #2a2f3b, #161920); }
+.pad-btn.on { transform: translateY(4px); box-shadow: 0 2px 0 #07080b, 0 0 26px color-mix(in srgb, var(--k, #fff) 55%, transparent), 0 0 0 2px var(--k, #fff) inset; filter: none; }
+.pad-btn.item.has { animation: glow .8s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 6px 0 #07080b, 0 0 0 1px var(--amber) inset; } to { box-shadow: 0 6px 0 #07080b, 0 0 28px rgba(255,180,0,.6), 0 0 0 2px var(--amber) inset; } }
+/* volant de test : jante gainée */
+.wheel-ring { border-color: #20242d; background: radial-gradient(circle, #2a2f3b 0 34%, transparent 35%); box-shadow: 0 0 0 2px rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.06); }
+.wheel-ring::before { background: #20242d; }
+.wheel-dot { background: var(--accent); top: -15px; }
+.lrow .lt { color: var(--dim); opacity: 1; }
+input[type=checkbox], input[type=range] { accent-color: var(--accent); }

@@ -217,11 +217,14 @@ function buildViews() {
   const views = game.views;
   const n = views.length;
   $('views').className = 'n' + n; $('hud').className = ($('hud').classList.contains('hidden') ? 'hidden ' : '') + 'n' + n;
+  // coin de la vue qui touche le centre de l'écran (mini-carte) : le HUD de ce coin s'en écarte
+  const inner = rect => n >= 3 ? 'ic-' + (rect.y < 0.5 ? 'b' : 't') + (rect.x < 0.5 ? 'r' : 'l') : n === 2 ? 'ic-' + (rect.y < 0.5 ? 'b' : 't') : '';
   $('views').innerHTML = views.map(({ racer, rect }) => `
-    <div class="view" data-id="${racer.player.id}" style="left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.w * 100}%;height:${rect.h * 100}%">
-      <span class="who" style="background:${racer.player.color}">${esc(racer.player.name)}</span>
-      <span class="vlap">Tour <b class="l">1</b>/${game.laps}</span>
-      <span class="vpos"><b class="p">1</b><small class="of">/1</small></span>
+    <div class="view ${inner(rect)}" data-id="${racer.player.id}" style="left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.w * 100}%;height:${rect.h * 100}%">
+      <span class="who" style="--c:${racer.player.color}">${esc(racer.player.name)}</span>
+      <span class="vlap"><small>Tour</small><b class="l">1</b><i>/${game.laps}</i></span>
+      <span class="vpos"><small>Pos</small><b class="p">1</b><i class="of">/1</i></span>
+      <span class="vspeed" style="--v:0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="42" pathLength="100"/><circle class="val" cx="50" cy="50" r="42" pathLength="100"/></svg><b class="kmh">0</b><small>km/h</small></span>
       <span class="vitem"><span class="ic"></span></span>
       <span class="vcoins">🪙 <b class="c">0</b></span>
       <span class="vboost"></span>
@@ -452,8 +455,11 @@ function updateHud() {
     ic.textContent = k.rolling > 0 ? ROLL[Math.floor(performance.now() / 90) % ROLL.length] : k.item ? itemEmoji(k.item) : '';
     el.querySelector('.vitem').classList.toggle('full', !!k.item);
     el.querySelector('.c').textContent = k.coins || 0;
+    const kmh = Math.round(Math.abs(k.speed) * 3.6), sp = el.querySelector('.vspeed'); // compteur : km/h + arc (75 % du cercle)
+    sp.querySelector('.kmh').textContent = kmh; sp.style.setProperty('--v', Math.min(1, Math.abs(k.speed) / (CONFIG.kart.maxSpeed * 1.3)).toFixed(3)); sp.classList.toggle('boost', k.boost > 0);
   }
-  $('hRank').innerHTML = all.map(x => `<li><span class="dot" style="background:${x.player.color}"></span>${x.position}. ${esc(x.player.name)}${x.lap.finished ? ' 🏁' : ''}</li>`).join('');
+  const mine = new Set(game.views.map(v => v.racer));
+  $('hRank').innerHTML = all.map(x => `<li class="${mine.has(x) ? 'me' : ''}"><b class="n">${x.position}</b><span class="dot" style="background:${x.player.color}"></span>${esc(x.player.name)}${x.lap.finished ? ' <span class="fin">🏁</span>' : ''}</li>`).join('');
 }
 
 // ---------- Boucles ----------

@@ -12,18 +12,21 @@ function gradient() {
 // v2 : style réaliste — matériaux physiques (les noms restent pour ne rien casser ailleurs).
 export const toon = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1, ...extra });
 export const toonColors = (extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, ...extra });
-export const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35 });
+// v3.0 : peinture de carrosserie à vernis (clearcoat) : reflet net du ciel par-dessus une couleur métallisée
+export const paint = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.2 });
 
 // Fusionne des pièces { geometry, color } en une seule géométrie à couleurs par sommet (1 appel de rendu).
 export function mergeColored(parts) {
   let count = 0;
+  // une pièce peut avoir ses propres couleurs par sommet (ombrage, pointes plus claires) : elles multiplient sa couleur
   const geos = parts.map(p => { const g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry; count += g.attributes.position.count; return [g, new THREE.Color(p.color)]; });
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
   let o = 0;
   for (const [g, c] of geos) {
     const P = g.attributes.position.array, Nn = g.attributes.normal.array;
     pos.set(P, o * 3); nor.set(Nn, o * 3);
-    for (let i = 0; i < g.attributes.position.count; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; }
+    const vc = g.attributes.color;
+    for (let i = 0; i < g.attributes.position.count; i++) { const m = vc ? [vc.getX(i), vc.getY(i), vc.getZ(i)] : [1, 1, 1]; col[(o + i) * 3] = c.r * m[0]; col[(o + i) * 3 + 1] = c.g * m[1]; col[(o + i) * 3 + 2] = c.b * m[2]; }
     o += g.attributes.position.count;
   }
   const out = new THREE.BufferGeometry();

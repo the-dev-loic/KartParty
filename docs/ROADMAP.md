@@ -141,3 +141,11 @@
 - Tremplins avec figures (turbo à l'atterrissage), départ canon, aspiration, secousses de caméra.
 - Personnalisation : 4 karts, 4 roues, photo (sinon l'emoji du personnage) sur le casque et au dos ; l'écran autorise ou non karts et photos.
 - Idées : pièces à ramasser sur la piste, objets bonus (bombe), coupe GP 2.
+
+## v3.0 — Graphismes et interface réalistes ✅
+- Post-traitement « cinéma » : rendu HDR anticrénelé, halo lumineux (soleil, reflets, flammes), étalonnage, vignette, grain, aberration sur les bords, flou de vitesse pendant les turbos (par vue en écran partagé).
+- Ciel atmosphérique avec vrais nuages qui dérivent, brume de la couleur de l'horizon.
+- Sapins à 6 étages dentelés et ombrés, rochers bosselés, herbe plus fine avec pied sombre, plaques d'herbe sèche, carrosseries vernies.
+- Nouvelle interface façon retransmission TV : verre fumé, police Barlow, compteur de vitesse, classement en tour, feux de départ réalistes, feuille de résultats ; manette et PC en ligne au même style.
+- Qualité « moyenne » (écran partagé 3-4) : post-traitement sans ombres, pixelRatio 1,25 ; « basse » = sans post-traitement.
+- Idées : occlusion ambiante, karts et pilotes plus détaillés (modèles glTF), herbe animée par le vent, pluie / nuit.
