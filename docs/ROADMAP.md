@@ -141,3 +141,14 @@
 - Tremplins avec figures (turbo à l'atterrissage), départ canon, aspiration, secousses de caméra.
 - Personnalisation : 4 karts, 4 roues, photo (sinon l'emoji du personnage) sur le casque et au dos ; l'écran autorise ou non karts et photos.
 - Idées : pièces à ramasser sur la piste, objets bonus (bombe), coupe GP 2.
+
+## v2.7 — Adrénaline ✅
+- **Pièces sur la piste** : lignes dorées qui récompensent la bonne trajectoire (+1 🪙, plus de vitesse jusqu'à 10).
+- **Ultra mini-turbo** : 3e niveau de dérapage (étincelles violettes), sons qui montent avec le niveau.
+- **Dépassements annoncés** (« ▲ 2e ! », place qui saute en vert, son) et places perdues (« ▼ »).
+- **Dernier tour** : bannière, fanfare et musique qui accélère ; **⏱ fin dans N s** après la 1re arrivée (écran, manette, PC).
+- **Rattrapage** : un peu plus de vitesse loin derrière le 1er, les bots trop loin devant les humains ralentissent → courses serrées.
+- **Trophées** de fin de course révélés un par un (tour le plus rapide, remontada, tireur d'élite, roi du dérapage, chasseur, collectionneur, voltigeur, roi du plongeon).
+- **Niveaux de pilote** : XP par course (place, trophées, dépassements, pièces), niveau au salon, aux résultats et sur le téléphone (barre d'XP, « Niveau ⬆️ »).
+- Corrigé au passage : un joueur qui n'a pas fini la course a quand même sa course comptée dans son profil.
+- Idées : défis du jour, objectifs par circuit (médailles bronze/argent/or contre la montre), déblocages de karts par niveau.

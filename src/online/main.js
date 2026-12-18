@@ -144,20 +144,40 @@ function hud() {
   $('coins').textContent = st?.coins ? '🪙' + st.coins : '';
   if (r.lap.lap > lastLap && phase === 'race') { lastLap = r.lap.lap; sfx.lap?.(); }
   setEngine(Math.max(0, k.speed) / CONFIG.kart.maxSpeed, phase === 'race' || phase === 'countdown');
+  thrill(r, phase);
 
   let center = '';
   if (phase === 'lobby') center = 'En attente du départ… (c’est l’écran hôte qui lance)';
   else if (phase === 'countdown') { const c = Math.max(1, CONFIG.race.countdown - Math.floor(game.phaseTime)); center = `<span class="big">${c}</span><br><small>🚀 Accélère juste avant le départ</small>`; if (c !== lastCount) { lastCount = c; sfx.count?.(); } }
   else if (phase === 'race' && game.phaseTime < 1.2) { center = '<span class="big go">GO !</span>'; lastCount = -1; }
   else if (phase === 'race' && r.lap.finished) center = `🏁 ${ordinal(r.position)} — ${fmtTime(r.lap.finishTime)}`;
+  else if (phase === 'race' && game.endsIn != null) center = `<span class="big">⏱ ${Math.ceil(game.endsIn)}</span><br><small>Fin de la course</small>`;
   $('center').innerHTML = center;
 
   const show = phase === 'results' || phase === 'lobby';
   $('ranking').classList.toggle('hidden', !show);
   if (show) {
     const list = [...game.racers.values()].sort((a, b) => a.position - b.position);
-    $('ranking').innerHTML = (phase === 'results' ? '<li class="t">🏆 Résultats</li>' : '<li class="t">👥 Joueurs</li>') + list.map(x => `<li${x === r ? ' class="me"' : ''}><span class="dot" style="background:${x.player.color}"></span>${phase === 'results' ? x.position + '. ' : ''}${esc(x.player.name)}${phase === 'results' && x.lap.finished ? ' · ' + fmtTime(x.lap.finishTime) : ''}</li>`).join('');
+    $('ranking').innerHTML = (phase === 'results' ? `<li class="t">🏆 Résultats${st?.res ? `<br><span class="aw">+${st.res.gain} XP${st.res.levelUp ? ' · Niveau ⬆️' : ''}${st.lvl ? ` · Niv. ${st.lvl}` : ''}</span>` + st.res.awards.map(a => `<br><span class="aw">${esc(a)}</span>`).join('') : ''}</li>` : '<li class="t">👥 Joueurs</li>') + list.map(x => `<li${x === r ? ' class="me"' : ''}><span class="dot" style="background:${x.player.color}"></span>${phase === 'results' ? x.position + '. ' : ''}${esc(x.player.name)}${phase === 'results' && x.lap.finished ? ' · ' + fmtTime(x.lap.finishTime) : ''}</li>`).join('');
   }
+}
+// v2.7 : annonces locales (déduites des instantanés) — dépassements, dernier tour, mini-turbo, pièces
+let bannerT = 0, shownPos = 0, posCand = 0, posSince = 0, lastCoins = 0, lastDrift = 0, finalMusic = false;
+function banner(text, cls = '', ms = 900) { const b = $('banner'); b.textContent = text; b.className = 'banner ' + cls; clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.add('hidden'), ms); }
+function thrill(r, phase) {
+  if (phase !== 'race') { shownPos = 0; finalMusic = false; lastCoins = 0; return; }
+  const k = r.kart, now = performance.now();
+  if (!shownPos) shownPos = r.position;
+  if (r.position !== posCand) { posCand = r.position; posSince = now; }
+  if (posCand !== shownPos && now - posSince > CONFIG.thrill.posHold * 1000 && !r.lap.finished) {
+    const up = posCand < shownPos; shownPos = posCand;
+    banner(up ? `▲ ${ordinal(shownPos)} !` : `▼ ${ordinal(shownPos)}`, up ? 'good' : 'bad', up ? 900 : 700); (up ? sfx.up : sfx.down)?.();
+  }
+  const c = st?.coins ?? k.coins ?? 0; if (c > lastCoins) sfx.pickup?.(); lastCoins = c;
+  const D = CONFIG.kart.drift, lvl = D.levels.filter(l => lastDrift >= l).length;
+  if (lastDrift && !k.drift && k.boost > 0 && lvl) { sfx.turbo?.(lvl); if (lvl === 3) banner('ULTRA turbo ! 💜', 'ultra', 800); }
+  lastDrift = k.drift ? k.driftCharge : 0;
+  if (!finalMusic && game.laps > 1 && r.lap.lap === game.laps && !r.lap.finished) { finalMusic = true; banner('Dernier tour ! 🔥', 'ultra', 1800); sfx.finalLap?.(); playMusic(game.def.id, { fast: true }); }
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

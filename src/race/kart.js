@@ -35,7 +35,7 @@ export function stepKart(k, input, dt, sp, frozen = false) {
   const boosting = k.boost > 0;
   if (boosting) k.boost -= dt; else k.boostMul = 1;
   const offMul = k.onIce ? 0.9 : far ? K.roamMax : K.offroadMax;
-  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? offMul : 1) * k.boostMul * (k.topMul || 1);
+  const top = K.maxSpeed * (k.offroad && !boosting && !(k.star > 0) && !k.noOffroad ? offMul : 1) * k.boostMul * (k.topMul || 1) * (k.catchMul || 1); // catchMul = rattrapage (v2.7)
 
   // Pente : ça accélère en descente, ça freine en montée (pente de la route, ou du terrain hors piste)
   if (far) { const g0 = sp.heightAt(k.x, k.z, loc.i), g1 = sp.heightAt(k.x + fx * 2, k.z + fz * 2, loc.i); fwd -= CONFIG.kart.slopeAccel * Math.max(-0.6, Math.min(0.6, (g1 - g0) / 2)) * dt; }
@@ -133,6 +133,6 @@ export function updateKartMesh(mesh, k, dt, sp) {
   mesh.scale.setScalar(k.shock > 0 ? 0.65 : 1);
   animateKartModel(mesh, k, dt, Math.min(1, Math.abs(k.speed) / CONFIG.kart.maxSpeed));
   const D = CONFIG.kart.drift, on = !!k.drift && k.driftCharge >= D.levels[0];
-  ud.sparkMat.color.set(k.driftCharge >= D.levels[1] ? '#ff9f43' : '#4cc9f0');
+  ud.sparkMat.color.set(k.driftCharge >= D.levels[2] ? '#c77dff' : k.driftCharge >= D.levels[1] ? '#ff9f43' : '#4cc9f0'); // bleu → orange → violet (ultra)
   for (const sp2 of ud.sparks) { sp2.visible = on; if (on) { sp2.scale.setScalar(0.7 + Math.random() * 0.8); sp2.rotation.set(Math.random() * 6, Math.random() * 6, 0); } }
 }

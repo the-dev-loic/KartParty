@@ -105,3 +105,13 @@ body::before { content: ''; position: fixed; inset: 0; background-image: radial-
 .lrow button small { font-size: 11px; font-weight: 700; }
 .lrow button.on { border-color: #7b5cd6; background: #efe8ff; }
 .lphoto { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid #7b5cd6; }
+
+/* v2.7 : niveau du pilote, XP, trophées */
+.lvlbar { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #6a4c93; font-size: 15px; }
+.lvlbar .bar { width: 140px; height: 10px; border-radius: 6px; background: #e6dcf5; overflow: hidden; }
+.lvlbar .bar i { display: block; height: 100%; background: linear-gradient(90deg, #b388ff, #6a4c93); border-radius: 6px; transition: width .8s ease-out; }
+.lvlbar .gain { color: #1f8f4e; } .lvlbar .up { background: #1f8f4e; color: #fff; border-radius: 8px; padding: 1px 8px; animation: lvlpop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes lvlpop { from { transform: scale(.3); } to { transform: scale(1); } }
+.myawards { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.myawards li { background: #f4ecff; border-radius: 10px; padding: 3px 10px; font-weight: 700; font-size: 14px; }
+#info.hurry { color: #ff5d73; }
