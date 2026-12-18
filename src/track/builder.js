@@ -56,12 +56,15 @@ export function buildTrack(sp, def) {
       const N = tg.attributes.normal, col = new Float32Array(P.count * 3), c = new THREE.Color();
       const G = T.ground || {}; // palette du thème (désert, volcan, neige…)
       const g1 = new THREE.Color(T.grass), g2 = new THREE.Color(G.grass2 || new THREE.Color(T.grass).offsetHSL(0.03, -0.05, 0.07).getStyle()), dirt = new THREE.Color(G.dirt || '#7a6a4f');
+      const dry = g1.clone().offsetHSL(-0.045, -0.12, 0.05);
       const rock = new THREE.Color(G.rock || '#77736d'), rock2 = new THREE.Color(G.rock2 || '#5c5853'), snow = new THREE.Color(G.snow || '#f4f6f8'), sand = new THREE.Color(G.sand || '#c9b98d');
       const lakes = sp.terrain.lakes || [], snowLine = sp.terrain.snow ?? 55;
       for (let i = 0; i < P.count; i++) {
         const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ny = N.getY(i);
         const n = (Math.sin(x * 0.11) + Math.sin(z * 0.13 + x * 0.05) + Math.sin((x - z) * 0.31)) / 3;
         c.copy(g1).lerp(g2, 0.5 + n * 0.5);
+        const patch = Math.sin(x * 0.023 + 1.3) * Math.sin(z * 0.019 - 0.7) + Math.sin(x * 0.061 - z * 0.047) * 0.35; // v3.0 : plaques d'herbe sèche
+        if (patch > 0) c.lerp(dry, Math.min(0.55, patch * 0.5));
         if (n > 0.55) c.lerp(dirt, (n - 0.55) * 1.5);
         const steep = Math.min(1, Math.max(0, (0.9 - ny) * 5));
         c.lerp(i % 3 ? rock : rock2, Math.max(steep, Math.min(1, Math.max(0, (y - snowLine * 0.6) / 20))));

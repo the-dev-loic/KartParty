@@ -82,15 +82,52 @@ export function bonbons(ctx) {
   }
 }
 
+// ---------- v3.0 : formes naturelles (bords dentelés, ombrage interne par couleurs de sommets) ----------
+// Étage de sapin : cône au bord irrégulier (sans couture : le bruit dépend de l'angle), branches qui tombent,
+// sombre au cœur et sous l'étage, pointes plus claires.
+function pineTier(r, h, rng) {
+  const g = new THREE.ConeGeometry(r, h, 11, 2), P = g.attributes.position, ph = rng() * 6.28, ph2 = rng() * 6.28, col = [];
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), t = (y + h / 2) / h; // t : 0 en bas, 1 en haut
+    const k = 1 + 0.22 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 11 + ph2);
+    P.setXYZ(i, x * k, y - (1 - t) * (k - 0.8) * 0.5 * h * 0.35, z * k);
+    const lit = 0.55 + 0.45 * Math.min(1, Math.hypot(x, z) / r * k) * (0.6 + t * 0.4); // bout des branches éclairé
+    col.push(lit, lit * 1.02, lit * 0.95);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// Rocher : boule subdivisée bosselée (bruit d'angle), aplatie, avec lichen sombre dans les creux.
+function rockGeo(rng) {
+  const g = new THREE.IcosahedronGeometry(1.4, 2), P = g.attributes.position, col = [], f = [rng() * 6, rng() * 6, rng() * 6];
+  const seen = new Map();
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    let n = seen.get(key);
+    if (n === undefined) { n = 1 + 0.16 * Math.sin(x * 2.1 + f[0]) * Math.sin(z * 1.7 + f[1]) + 0.1 * Math.sin(y * 3.3 + f[2]) + 0.07 * Math.sin((x + z) * 5.1); seen.set(key, n); }
+    P.setXYZ(i, x * n, Math.max(-0.5, y * n), z * n);
+    const c = 0.75 + (n - 1) * 1.4 + (y > 0 ? 0.08 : -0.1); col.push(c, c, c * 0.97);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 // ---------- Alpes : sapins, rochers, chalets ----------
-function pine(parts, x, z, s, rng) {
-  const dark = ['#1f4d2b', '#24552f', '#2c5e35', '#1b4426'][Math.floor(rng() * 4)];
-  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 5), x, 1.1 * s, z, s), color: '#4a3526' });
-  for (let k = 0; k < 3; k++) parts.push({ geometry: tr(new THREE.ConeGeometry(2.3 - k * 0.6, 3.2, 7), x, (2.6 + k * 1.7) * s, z, s, rng() * 3), color: k === 1 ? dark : new THREE.Color(dark).offsetHSL(0, 0, 0.03).getStyle() });
+function pine(parts, x, z, s, rng, tiers = 6) {
+  const dark = ['#1a3a22', '#1f4427', '#24492b', '#183420', '#2a4a2a'][Math.floor(rng() * 5)];
+  const tall = 1 + rng() * 0.35;
+  parts.push({ geometry: tr(new THREE.CylinderGeometry(0.16, 0.34, 3, 6), x, 1.5 * s, z, s), color: '#3b2a1e' });
+  for (let k = 0; k < tiers; k++) {
+    const t = k / (tiers - 1), r = 2.5 * (1 - t * 0.8), h = 2.6 - t * 0.9;
+    const c = new THREE.Color(dark).offsetHSL((rng() - 0.5) * 0.02, 0, (rng() - 0.5) * 0.03 + t * 0.03);
+    parts.push({ geometry: tr(pineTier(r, h, rng), x, (2.2 + k * 1.25 * tall) * s, z, s, rng() * 6), color: c.getStyle() });
+  }
 }
 function rockAt(parts, x, z, s, rng) {
-  const g = new THREE.DodecahedronGeometry(1.4, 0); g.scale(1 + rng(), 0.7 + rng() * 0.5, 1 + rng());
-  parts.push({ geometry: tr(g, x, 0.6 * s, z, s, rng() * 6), color: ['#7d7973', '#6b6862', '#8a857c'][Math.floor(rng() * 3)] });
+  const g = rockGeo(rng); g.scale(1 + rng() * 0.8, 0.6 + rng() * 0.5, 1 + rng() * 0.8);
+  parts.push({ geometry: tr(g, x, 0.3 * s, z, s, rng() * 6), color: ['#7d7973', '#6b6862', '#8a857c', '#76726a'][Math.floor(rng() * 4)] });
 }
 function chalet(parts, x, z, s, ry) {
   const add = (g, c) => parts.push({ geometry: tr(g, x, 0, z, s, ry), color: c });
@@ -172,15 +209,15 @@ export function volcan(ctx) {
     const p = rng() < 0.5 ? ctx.place(6, 45) : ctx.place(30, 260); if (!p) continue;
     if (ctx.sp.lakeAt(p.x, p.z)) continue;
     const r = rng(), s = 0.8 + rng() * 0.9;
-    if (r < 0.55) { const g = new THREE.DodecahedronGeometry(1.5, 0); g.scale(1 + rng(), 0.6 + rng() * 0.8, 1 + rng()); parts.push({ geometry: tr(g.translate(0, 0.7, 0), p.x, 0, p.z, s, rng() * 6), color: ['#2b2624', '#38302c', '#4a3d36'][Math.floor(rng() * 3)] }); }
+    if (r < 0.55) { const g = rockGeo(rng); g.scale(1 + rng(), 0.6 + rng() * 0.8, 1 + rng()); parts.push({ geometry: tr(g.translate(0, 0.4, 0), p.x, 0, p.z, s, rng() * 6), color: ['#2b2624', '#38302c', '#4a3d36'][Math.floor(rng() * 3)] }); }
     else if (r < 0.85) deadTree(parts, p.x, p.z, s, rng, '#1f1a18');
     else { parts.push({ geometry: tr(new THREE.ConeGeometry(2.4, 3.5, 8).translate(0, 1.75, 0), p.x, 0, p.z, s), color: '#3a302b' }); parts.push({ geometry: tr(new THREE.CylinderGeometry(0.7, 0.7, 0.2, 8).translate(0, 3.45, 0), p.x, 0, p.z, s), color: '#ff5a1f' }); }
   }
 }
 // ---------- Neige : sapins enneigés, bonshommes de neige, chalets ----------
 function snowPine(parts, x, z, s, rng) {
-  pine(parts, x, z, s, rng);
-  for (let k = 0; k < 3; k++) parts.push({ geometry: tr(new THREE.ConeGeometry(1.5 - k * 0.42, 1.2, 7).translate(0, 3.5 + k * 1.7, 0), x, 0, z, s, rng() * 3), color: '#f4f7fa' });
+  pine(parts, x, z, s, rng, 5);
+  for (let k = 0; k < 4; k++) { const t = k / 4; parts.push({ geometry: tr(pineTier(2.3 * (1 - t * 0.8) * 0.8, 0.8, rng).translate(0, 3.0 + k * 1.25, 0), x, 0, z, s, rng() * 6), color: '#eef3f8' }); } // neige sur les branches
 }
 function snowman(parts, x, z, s) {
   parts.push({ geometry: tr(new THREE.SphereGeometry(1, 12, 8).translate(0, 0.9, 0), x, 0, z, s), color: '#f6f8fb' });

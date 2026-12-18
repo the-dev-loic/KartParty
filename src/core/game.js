@@ -12,6 +12,7 @@ import { createItems } from '../race/items.js';
 import { createObstacles } from '../race/obstacles.js';
 import { createCoins } from '../race/coins.js';
 import { createSky } from '../render/sky.js';
+import { createPost } from '../render/post.js';
 import { makeEnvironment, buildGrass, resolveQuality, SUN_DIR } from '../render/quality.js';
 import { createParticles, CONFETTI } from '../render/particles.js';
 import { toonColors, mergeColored, withOutline } from '../render/style.js';
@@ -41,6 +42,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const post = createPost(renderer); // v3.0 : HDR + halo + étalonnage (qualité moyenne et haute)
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfe9ff);
   scene.fog = new THREE.Fog(0xbfe9ff, 140, 900);
@@ -61,7 +63,7 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     if (trackGroup) { scene.remove(trackGroup); trackGroup.traverse(o => { o.geometry?.dispose?.(); }); }
     items?.dispose(); obstacles?.dispose(); coins?.dispose();
     def = d; sp = buildSpline(def);
-    sky.setColors(def.theme.sky); scene.background.set(def.theme.sky).lerp(new THREE.Color('#ffffff'), 0.45); scene.fog.color.copy(scene.background); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear();
+    sky.setColors(def.theme.sky); scene.background.copy(sky.horizon); scene.fog.color.copy(sky.horizon); scene.fog.near = def.terrain ? 160 : 90; scene.fog.far = def.terrain ? 950 : 260; fx.clear(); // brume = couleur de l'horizon (perspective aérienne)
     hemi.groundColor.set(def.terrain ? '#5a4c36' : def.theme.grass);
     trackGroup = buildTrack(sp, def); scene.add(trackGroup);
     if (grass) { scene.remove(grass); grass.geometry.dispose(); }
@@ -366,6 +368,8 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     for (const r of racers.values()) setKartShadow(r.mesh);
     items?.setShadows?.(q.shadows);
     if (grass) grass.count = Math.round(grass.userData.max * q.grass);
+    post.configure({ msaa: q.msaa ?? 4, bloom: !!q.bloom });
+    renderer.toneMappingExposure = q.post ? 1.0 : 1.05;
   }
   function setKartShadow(mesh) {
     mesh.traverse(o => { if (o.isMesh) { if (o.userData.blob) o.visible = !quality.shadows; else o.castShadow = quality.shadows; } });
@@ -379,30 +383,42 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
     renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.view.maxPixelRatio[n - 1], quality.pixelRatio));
     renderer.setSize(W, H, false);
     rects = layout(viewIds.length);
+    if (quality.post) { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(v.x, v.y); }
   }
   addEventListener('resize', resize); resize();
 
+  // Rendu : directement à l'écran (qualité basse) ou dans la texture HDR du post-traitement (moyenne / haute).
+  let tPost = 0;
   function render(dt) {
+    renderer.info.autoReset = false; renderer.info.reset(); // compte toute l'image (vues + passes de post-traitement)
+    const usePost = !!quality.post, pr = renderer.getPixelRatio();
+    if (usePost) { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(v.x, v.y); post.begin(); tPost += dt; }
+    else renderer.setRenderTarget(null);
     renderer.setScissorTest(true);
+    // x, y, w, h en pixels CSS, origine en bas à gauche
+    const area = (x, y, w, h) => { if (usePost) post.rect(Math.round(x * pr), Math.round(y * pr), Math.round(w * pr), Math.round(h * pr)); else { renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); } };
+    const finish = views => { if (usePost) post.end(views, grade, tPost); };
+    const grade = def?.theme?.grade || {};
     if (phase === 'results' && podium) {
-      podiumCam.aspect = W / H; podiumCam.updateProjectionMatrix(); sky.follow(podiumCam); fx.setScale(H * renderer.getPixelRatio());
-      renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.render(scene, podiumCam);
-      return;
+      podiumCam.aspect = W / H; podiumCam.updateProjectionMatrix(); sky.follow(podiumCam); fx.setScale(H * pr);
+      area(0, 0, W, H); renderer.render(scene, podiumCam);
+      return finish([]);
     }
     if (!viewIds.length) {
       const p = sp.pts[0];
       overview.aspect = W / H; overview.updateProjectionMatrix();
       overview.position.set(p[0] + 70, 75 + (sp.h?.[0] || 0), p[1] + 50); overview.lookAt(p[0] + 45, (sp.h?.[0] || 0), p[1] - 30); sky.follow(overview);
-      renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
+      area(0, 0, W, H);
       renderer.render(scene, overview);
-      return;
+      return finish([]);
     }
+    const pv = [];
     viewIds.forEach((id, i) => {
       const r = racers.get(id), q = rects[i]; if (!r || !q) return;
       updateCamera(r, dt);
       const x = Math.round(q.x * W), w = Math.round(q.w * W), h = Math.round(q.h * H), y = Math.round(H - (q.y + q.h) * H);
       r.cam.camera.aspect = w / h; r.cam.camera.updateProjectionMatrix();
-      sky.follow(r.cam.camera); fx.setScale(h * renderer.getPixelRatio());
+      sky.follow(r.cam.camera); fx.setScale(h * pr);
       const cp = r.cam.camera.position;
       for (const o of racers.values()) { const d2 = (o.mesh.position.x - cp.x) ** 2 + (o.mesh.position.z - cp.z) ** 2; o.mesh.visible = o === r || d2 > 20; setKartDetail(o.mesh, d2); } // un kart collé à la caméra masquerait la vue ; détail selon la distance
       if (quality.shadows) { // le soleil suit le kart de cette vue : ombres nettes autour de lui
@@ -410,14 +426,20 @@ export async function createGame(canvas, { onPhase, onEvent: onEventRaw } = {}) 
         sun.target.position.set(k.x + fx0, ky, k.z + fz0); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 150);
         sun.target.updateMatrixWorld();
       }
-      renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+      area(x, y, w, h);
       renderer.render(scene, r.cam.camera);
+      // flou de vitesse : surtout pendant un turbo, un peu à pleine vitesse
+      const k = r.kart, want = k.boost > 0 ? 1 : Math.max(0, (k.speed / CONFIG.kart.maxSpeed - 0.85) * 2);
+      r.cam.blur = (r.cam.blur || 0) + (want - (r.cam.blur || 0)) * Math.min(1, dt * 6);
+      pv.push({ ...q, speed: r.cam.blur });
     });
-    if (viewIds.length === 3) { // 4e quart vide : fond crème sous le classement (DOM)
+    if (viewIds.length === 3) { // 4e quart vide : fond sombre sous le classement (DOM)
       const x = Math.round(W / 2), h = Math.round(H / 2);
-      renderer.setViewport(x, 0, W - x, h); renderer.setScissor(x, 0, W - x, h);
-      const prev = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0xfffaf2); renderer.clear(); renderer.setClearColor(prev);
+      area(x, 0, W - x, h);
+      if (usePost) post.clear(0x0b0d12); else { const prev = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0x0b0d12); renderer.clear(); renderer.setClearColor(prev); }
+      pv.push({ x: 0.5, y: 0.5, w: 0.5, h: 0.5, speed: 0 });
     }
+    finish(pv);
   }
 
   // Effets cartoon : poussière hors piste, fumée de dérapage, flammes du turbo, étoiles quand on est touché.
