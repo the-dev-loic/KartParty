@@ -86,16 +86,19 @@ export function buildGrass(sp, def, count) {
   const T = def.theme;
   if (!sp.terrain || !count || T.tufts === false) return null;
   const blades = [];
-  for (let b = 0; b < 5; b++) {
-    const a = b / 5 * Math.PI * 2 + 0.3, r = 0.18, h = 0.55 + (b % 3) * 0.2, lean = 0.18;
+  const shade = []; // v3.0 : pied sombre (ombre entre les brins), pointe claire et un peu jaunie
+  for (let b = 0; b < 8; b++) {
+    const a = b / 8 * Math.PI * 2 + (b % 2) * 0.4, r = 0.08 + (b % 3) * 0.06, h = 0.35 + ((b * 7) % 5) * 0.08, lean = 0.12 + (b % 3) * 0.08, w = 0.035;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    blades.push(x - 0.06 * Math.sin(a), 0, z + 0.06 * Math.cos(a), x + 0.06 * Math.sin(a), 0, z - 0.06 * Math.cos(a), x * (1 + lean * 4), h, z * (1 + lean * 4));
+    blades.push(x - w * Math.sin(a), 0, z + w * Math.cos(a), x + w * Math.sin(a), 0, z - w * Math.cos(a), x + Math.cos(a) * lean * 2, h, z + Math.sin(a) * lean * 2);
+    shade.push(0.35, 0.38, 0.32, 0.35, 0.38, 0.32, 1.15, 1.12, 0.92);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
   const nrm = []; for (let i = 0; i < blades.length / 3; i++) nrm.push(0, 1, 0); // éclairées comme le sol (pas de faces noires)
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
+  const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, vertexColors: true });
   const mesh = new THREE.InstancedMesh(g, mat, count);
   const base = new THREE.Color(T.tuft || T.grass), c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   let s = (def.seed || 1) * 4099 + 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -107,7 +110,7 @@ export function buildGrass(sp, def, count) {
     const x = p[0] - t[1] * off + t[0] * along, z = p[1] + t[0] * off + t[1] * along;
     if (sp.lakeAt(x, z)) continue;
     const y = sp.heightAt(x, z, i); if (y > snow - 8) continue;
-    const sc = 0.8 + rnd() * 1.1;
+    const sc = 0.9 + rnd() * 1.2;
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     m.compose(new THREE.Vector3(x, y - 0.3, z), q, new THREE.Vector3(sc, sc * (0.8 + rnd() * 0.6), sc));
     mesh.setMatrixAt(n, m);
@@ -121,9 +124,10 @@ export function buildGrass(sp, def, count) {
 
 // Niveaux de qualité. « auto » = haute avec 1-2 vues, moyenne au-delà (écran partagé à 3-4).
 export const QUALITY = {
-  basse:   { shadows: false, grass: 0,   textures: true,  pixelRatio: 1,    shadowSize: 0 },
-  moyenne: { shadows: false, grass: 0.5, textures: true,  pixelRatio: 1.5,  shadowSize: 0 },
-  haute:   { shadows: true,  grass: 1,   textures: true,  pixelRatio: 2,    shadowSize: 2048 },
+  // post = rendu HDR + étalonnage (v3.0), bloom = halo lumineux, msaa = anticrénelage de la texture HDR
+  basse:   { shadows: false, grass: 0,   textures: true,  pixelRatio: 1,    shadowSize: 0,    post: false, bloom: false, msaa: 0 },
+  moyenne: { shadows: false, grass: 0.5, textures: true,  pixelRatio: 1.25, shadowSize: 0,    post: true,  bloom: true,  msaa: 2 },
+  haute:   { shadows: true,  grass: 1,   textures: true,  pixelRatio: 2,    shadowSize: 2048, post: true,  bloom: true,  msaa: 4 },
 };
 export function resolveQuality(level, views) {
   if (level === 'auto') return views <= 2 ? { ...QUALITY.haute, name: 'haute' } : { ...QUALITY.moyenne, name: 'moyenne' };

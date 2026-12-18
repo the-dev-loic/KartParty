@@ -1,0 +1,10 @@
+/* v3.0 — Polices Barlow / Barlow Condensed (SIL OFL 1.1, vendor/fonts/OFL.txt), servies avec le jeu : pas de réseau. */
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url(../vendor/fonts/Barlow-500.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url(../vendor/fonts/Barlow-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(../vendor/fonts/BarlowCondensed-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../vendor/fonts/BarlowCondensed-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-style: italic; font-display: swap; src: url(../vendor/fonts/BarlowCondensed-800i.woff2) format('woff2'); }
+:root {
+  --f-ui: 'Barlow', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --f-race: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+}

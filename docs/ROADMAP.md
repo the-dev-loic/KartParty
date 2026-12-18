@@ -152,3 +152,11 @@
 - **Niveaux de pilote** : XP par course (place, trophées, dépassements, pièces), niveau au salon, aux résultats et sur le téléphone (barre d'XP, « Niveau ⬆️ »).
 - Corrigé au passage : un joueur qui n'a pas fini la course a quand même sa course comptée dans son profil.
 - Idées : défis du jour, objectifs par circuit (médailles bronze/argent/or contre la montre), déblocages de karts par niveau.
+
+## v3.0 — Graphismes et interface réalistes ✅
+- Post-traitement « cinéma » : rendu HDR anticrénelé, halo lumineux (soleil, reflets, flammes), étalonnage, vignette, grain, aberration sur les bords, flou de vitesse pendant les turbos (par vue en écran partagé).
+- Ciel atmosphérique avec vrais nuages qui dérivent, brume de la couleur de l'horizon.
+- Sapins à 6 étages dentelés et ombrés, rochers bosselés, herbe plus fine avec pied sombre, plaques d'herbe sèche, carrosseries vernies.
+- Nouvelle interface façon retransmission TV : verre fumé, police Barlow, compteur de vitesse, classement en tour, feux de départ réalistes, feuille de résultats ; manette et PC en ligne au même style.
+- Qualité « moyenne » (écran partagé 3-4) : post-traitement sans ombres, pixelRatio 1,25 ; « basse » = sans post-traitement.
+- Idées : occlusion ambiante, karts et pilotes plus détaillés (modèles glTF), herbe animée par le vent, pluie / nuit.
